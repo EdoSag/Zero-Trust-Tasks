@@ -109,6 +109,16 @@ void main() {
       expect(q.title, 'Send the report');
     });
 
+    test('a time from ZT Assist keeps the day the app counted for "in 30 hours"', () {
+      // 14:30 on the 26th plus 30 hours is 20:30 on the 27th.
+      final q = merged(
+        'Send the report in 30 hours',
+        const ZtAssistQuickAdd(title: 'Send the report', hour: 20, minute: 30),
+      );
+      expect(q.due, DateTime(2026, 11, 27, 20, 30));
+      expect(q.hasTime, isTrue);
+    });
+
     test('a reminder needs a time to count back from', () {
       final q = merged(
         'Buy a gift by friday',

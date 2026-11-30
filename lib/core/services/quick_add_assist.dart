@@ -40,7 +40,11 @@ QuickAdd mergeAssistReading(QuickAdd own, ZtAssistQuickAdd read, {required DateT
       due = day;
       hasTime = false;
     } else {
-      if (day == null) {
+      if (day == null && own.hasTime && ownDue != null) {
+        // No day named, but the app worked one out with its time: "in 30
+        // hours" lands on another day. Keep that day.
+        day = DateTime(ownDue.year, ownDue.month, ownDue.day);
+      } else if (day == null) {
         // Only a time: today, or tomorrow when that time has passed. The
         // same rule as the app's own reading.
         final today = DateTime(now.year, now.month, now.day, hour, minute);

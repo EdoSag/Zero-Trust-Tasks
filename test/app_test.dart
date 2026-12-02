@@ -6,9 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthState, User;
 import 'package:zero_trust_core/zero_trust_core.dart';
-import 'package:zero_trust_tasks/app/auth_providers.dart';
 import 'package:zero_trust_tasks/app/tasks_hooks.dart';
 import 'package:zero_trust_tasks/components/task_list_bar.dart';
 import 'package:zero_trust_tasks/data/task_collections.dart';
@@ -17,6 +15,7 @@ import 'package:zero_trust_tasks/legacy/legacy_tasks_crypto.dart';
 import 'package:zero_trust_tasks/legacy/legacy_tasks_import.dart';
 import 'package:zero_trust_tasks/legacy/legacy_tasks_source.dart';
 import 'package:zero_trust_tasks/main.dart';
+import 'package:zero_trust_tasks/suite/linked_apps.dart';
 import 'package:zero_trust_tasks/models/task.dart';
 
 import 'support/fake_account_backend.dart';
@@ -28,23 +27,6 @@ const pepper = 'test-pepper-1234567890';
 const fast = KdfParams(iterations: 1000);
 final legacySalt = base64Url.encode(List<int>.generate(16, (i) => 200 - i)).replaceAll('=', '');
 
-class FakeUser extends Notifier<User?> {
-  @override
-  User? build() => null;
-
-  void set(String? email) => state = email == null
-      ? null
-      : User(
-          id: email,
-          appMetadata: const {},
-          userMetadata: const {},
-          aud: 'authenticated',
-          createdAt: '2026-10-14T00:00:00Z',
-          email: email,
-        );
-}
-
-final fakeUserProvider = NotifierProvider<FakeUser, User?>(FakeUser.new);
 
 class FakeLegacySource implements LegacyTasksSource {
   LegacyTasksData data = const LegacyTasksData();
@@ -75,8 +57,12 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    // The intro pages have been seen; one test clears this.
-    prefsStore = InMemoryPreferencesStore()..values['onboarding_seen'] = 'true';
+    // The intro pages have been seen (one test clears this), and this
+    // phone has had an account before, so the sign-in form comes first
+    // (one test clears that, too).
+    prefsStore = InMemoryPreferencesStore()
+      ..values['onboarding_seen'] = 'true'
+      ..values['had_account'] = 'true';
     final prefs = await SharedPreferences.getInstance();
     server = FakeSyncBackend();
     legacy = FakeLegacySource();
@@ -98,8 +84,10 @@ void main() {
           ref.onDispose(store.close);
           return store;
         }),
-        authStateChangesProvider.overrideWith((ref) => const Stream<AuthState>.empty()),
-        currentUserProvider.overrideWith((ref) => ref.watch(fakeUserProvider)),
+        // The key store of a phone with no screen lock.
+        ztLocalVaultProvider.overrideWithValue(
+          LocalVault(keyStore: InMemoryLocalVaultKeyStore(), params: fast),
+        ),
         accountServiceProvider.overrideWith(
           (ref) => AccountService(backend, params: fast, legacyParams: fast),
         ),
@@ -108,9 +96,7 @@ void main() {
         legacyTasksKdfParamsProvider.overrideWithValue(fast),
       ],
     );
-    backend = FakeAccountBackend(
-      onUserChanged: (email) => container.read(fakeUserProvider.notifier).set(email),
-    );
+    backend = FakeAccountBackend();
   });
 
   tearDown(() => container.dispose());
@@ -220,6 +206,34 @@ void main() {
     await settle(tester);
     expect(find.text('Zero-Trust Tasks'), findsOneWidget);
     await finish(tester);
+  });
+
+  testWidgets('use without an account: tasks are kept on the phone, nothing reaches the server', (
+    tester,
+  ) async {
+    prefsStore.values.remove('had_account');
+    await start(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Use without an account'));
+    await settle(tester);
+
+    expect(find.text('Zero-Trust Tasks'), findsOneWidget);
+    expect((container.read(vaultControllerProvider) as VaultUnlocked).local, isTrue);
+    expect(backend.currentUserId, isNull);
+    expect(backend.authPasswords, isEmpty);
+    expect(container.read(linkedKeysProvider), isEmpty, reason: 'no other apps to link to');
+    expect(container.read(legacyTasksImportProvider), isA<LegacyImportDone>());
+    expect(legacy.reads, 0);
+
+    await container.read(taskManagerProvider).addTask(Task.create(title: 'Buy milk'));
+    await settle(tester);
+    expect(server.rows, isEmpty, reason: 'nothing leaves the phone');
+    expect(container.read(ztSyncControllerProvider).error, isNull);
+
+    // Nothing locks this vault by itself (no screen lock, no passcode), so
+    // stop the idle timer instead of locking before the app closes.
+    await tester.runAsync(() => container.read(ztAutoLockProvider.notifier).set(null));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
   });
 
   testWidgets('first launch shows the intro pages once, then sign-in', (tester) async {

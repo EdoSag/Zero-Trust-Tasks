@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
-import 'package:zero_trust_tasks/app/auth_providers.dart';
 import 'package:zero_trust_tasks/app/tasks_hooks.dart';
 import 'package:zero_trust_tasks/app/open_item_intake.dart';
 import 'package:zero_trust_tasks/app/share_intake.dart';
@@ -15,12 +14,16 @@ import 'package:zero_trust_tasks/suite/linked_apps.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'email_links.dart';
 
-/// Routes between the shared account screens and the app.
+/// The shared account gate ([ZtAccountGate]) around the app, plus what
+/// Tasks itself does around it: widget taps, shared text, opened items.
 ///
-/// Signed out: sign in or create an account (accounts from the earlier
-/// Tasks app sign in with the same email and password and are upgraded on
-/// the way). Signed in but locked: unlock with the password or biometrics.
-/// A new recovery key is always shown, and confirmed, before the vault opens.
+/// With an account: sign in or create one (accounts from the earlier Tasks
+/// app sign in with the same email and password and are upgraded on the
+/// way), unlock with the password or biometrics, recovery key first.
+/// Without one ("Use without an account"): the tasks stay on this device
+/// under a key made on the device, and unlock with the phone's screen lock
+/// or the app passcode. Signing in later offers to move them into the
+/// account.
 class AppGate extends ConsumerStatefulWidget {
   const AppGate({super.key});
 
@@ -28,11 +31,7 @@ class AppGate extends ConsumerStatefulWidget {
   ConsumerState<AppGate> createState() => _AppGateState();
 }
 
-class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
-  /// Stays on the sign-in screen until it hands back a result, even though
-  /// Supabase reports the session a moment earlier.
-  late bool _signingIn = ref.read(currentUserProvider) == null;
-  UnlockResult? _awaitingRecoveryKey;
+class _AppGateState extends ConsumerState<AppGate> {
   late final WidgetLaunchListener _widgetLaunches = WidgetLaunchListener(ref);
   late final ShareIntake _shares = ShareIntake(ref);
   late final OpenItemIntake _openItems = OpenItemIntake(ref);
@@ -40,7 +39,6 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     if (ref.read(platformHooksEnabledProvider)) {
       unawaited(_widgetLaunches.start());
       unawaited(_shares.start());
@@ -50,112 +48,48 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _widgetLaunches.dispose();
     _shares.dispose();
     _openItems.dispose();
     super.dispose();
   }
 
-  /// A key still waiting behind the recovery-key screen is zeroed when the
-  /// app leaves the foreground, so coming back asks for the password. The
-  /// open vault itself is locked by the core's auto-lock.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      final pending = _awaitingRecoveryKey;
-      if (pending != null) {
-        pending.dek.fillRange(0, pending.dek.length, 0);
-        setState(() => _awaitingRecoveryKey = null);
-      }
+  /// Tasks can link to notes and contacts from the same account, so it
+  /// also derives those apps' keys while it holds the account key. Tasks
+  /// kept on this device only (no account) have no other apps to link to.
+  Future<void> _beforeOpen(UnlockResult result) async {
+    final linked = ref.read(linkedKeysProvider.notifier);
+    if (result.local) {
+      linked.clear();
+    } else {
+      await linked.deriveFrom(result.dek);
     }
   }
 
-  Future<void> _onUnlocked(UnlockResult result) async {
-    // Tasks can link to notes and contacts from the same account, so it
-    // also derives those apps' keys while it holds the account key.
-    await ref.read(linkedKeysProvider.notifier).deriveFrom(result.dek);
-    if (!mounted) return;
-    if (result.newRecoveryKey != null) {
-      setState(() {
-        _signingIn = false;
-        _awaitingRecoveryKey = result;
-      });
-      return;
-    }
-    setState(() => _signingIn = false);
-    ref.read(vaultControllerProvider.notifier).unlock(result.dek, legacyDek: result.legacyDek);
+  void _onSignedOut() {
+    if (!ref.read(platformHooksEnabledProvider)) return;
+    unawaited(const HomeWidgetService().clear());
+    // Stop watching this account's places on the phone.
+    unawaited(ref.read(placeRemindersProvider.notifier).clearPhone());
   }
-
-  void _forgotPassword() => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => ZtForgotPasswordScreen(redirectTo: EmailLinks.passwordReset)));
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(vaultControllerProvider, (_, next) {
-      // Don't leave a task or settings page open over a locked vault.
-      if (next is VaultLocked) Navigator.of(context).popUntil((route) => route.isFirst);
-    });
-    ref.listen(currentUserProvider, (_, user) {
-      if (user == null) {
-        ref.read(vaultControllerProvider.notifier).lock();
-        if (ref.read(platformHooksEnabledProvider)) {
-          unawaited(const HomeWidgetService().clear());
-          // Stop watching this account's places on the phone.
-          unawaited(ref.read(placeRemindersProvider.notifier).clearPhone());
-        }
-        setState(() => _signingIn = true);
-      }
-    });
-
-    final pending = _awaitingRecoveryKey;
-    if (pending != null) {
-      return ZtRecoveryKeyScreen(
-        recoveryKey: pending.newRecoveryKey!,
-        onDone: () {
-          setState(() => _awaitingRecoveryKey = null);
-          ref.read(vaultControllerProvider.notifier).unlock(pending.dek, legacyDek: pending.legacyDek);
-        },
-      );
-    }
-
-    if (ref.watch(passwordRecoveryProvider)) {
-      return ZtResetPasswordScreen(
-        onUnlocked: (result) {
-          ref.read(passwordRecoveryProvider.notifier).done();
-          _onUnlocked(result);
-        },
-      );
-    }
-
-    final user = ref.watch(currentUserProvider);
-    if (user == null || _signingIn) {
-      // First launch: the three shared intro pages, once per install.
-      final seen = ref.watch(ztOnboardingSeenProvider);
-      if (user == null && seen == null) {
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      }
-      if (user == null && seen == false) {
-        return ZtOnboardingScreen(onDone: () {});
-      }
-      return ZtSignInScreen(
-        emailRedirectTo: EmailLinks.confirmed,
-        onUnlocked: _onUnlocked,
-        onForgotPassword: _forgotPassword,
-        offerBiometrics: true,
-      );
-    }
-
-    if (ref.watch(vaultControllerProvider) is VaultLocked) {
-      return ZtUnlockScreen(
-        email: user.email,
-        onUnlocked: _onUnlocked,
-        onSignOut: () => ref.read(accountServiceProvider).signOut(),
-        onForgotPassword: _forgotPassword,
-      );
-    }
-
-    return const TasksHome();
+    // First launch: the three shared intro pages, once per install.
+    final seen = ref.watch(ztOnboardingSeenProvider);
+    return ZtAccountGate(
+      emailRedirectTo: EmailLinks.confirmed,
+      passwordResetRedirectTo: EmailLinks.passwordReset,
+      offerBiometrics: true,
+      beforeOpen: _beforeOpen,
+      onSignedOut: _onSignedOut,
+      signedOutBuilder: (context, signIn) => switch (seen) {
+        null => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        false => ZtOnboardingScreen(onDone: () {}),
+        true => signIn,
+      },
+      home: (_) => const TasksHome(),
+    );
   }
 }
 

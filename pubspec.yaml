@@ -23,21 +23,21 @@ dependencies:
       path: packages/zero_trust_core
       # Core 1.3.0 (use without an account). zt_sharing_ui reaches the core
       # by this commit, and pub needs both to name the core the same way.
-      ref: 1440b8f6cf3faea24d4541f81bd892d7f311cd4d
+      ref: dcdbb502722010da3e8f00657163f183853d6f60
   # Location reminders (T11), watched by the phone itself: no Google Play
   # services, the location never leaves the phone.
   zt_places:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_places
-      ref: 1440b8f6cf3faea24d4541f81bd892d7f311cd4d
+      ref: dcdbb502722010da3e8f00657163f183853d6f60
   # The shared sharing screens (people, invite, join, compare codes), the
   # same in every Zero-Trust app.
   zt_sharing_ui:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_sharing_ui
-      ref: 1440b8f6cf3faea24d4541f81bd892d7f311cd4d
+      ref: dcdbb502722010da3e8f00657163f183853d6f60
   # Quick add can ask ZT Assist, the AI on the same phone, to read a typed
   # line. Independent of zero_trust_core, so it may be newer.
   zt_assist:

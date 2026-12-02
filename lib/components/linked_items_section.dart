@@ -27,6 +27,9 @@ class LinkedItemsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Linking reads ZT Notes and ZT Contacts through the account. Tasks
+    // kept on this device only (no account) have nothing to link to.
+    if (ref.watch(ztLocalVaultOpenProvider)) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final notes = noteIds.isEmpty ? null : ref.watch(linkedNotesProvider);
     final contacts = contactIds.isEmpty ? null : ref.watch(linkedContactsProvider);

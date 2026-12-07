@@ -40,4 +40,30 @@ void main() {
     final t = sharedTaskDraft(text: 'https://en.wikipedia.org/wiki/Tel_Aviv_(city)');
     expect(t.links, ['https://en.wikipedia.org/wiki/Tel_Aviv_(city)']);
   });
+
+  group('a due day from ZT Privacy', () {
+    final now = DateTime(2026, 12, 7, 15, 30);
+
+    test('is kept as a day-only due date', () {
+      final t = sharedTaskDraft(subject: 'Check the answer', due: '2027-01-07', now: now);
+      expect(t.dueDate, DateTime(2027, 1, 7));
+    });
+
+    test('today counts', () {
+      expect(sharedDueDay('2026-12-07', now: now), DateTime(2026, 12, 7));
+    });
+
+    test('a past day, a day too far ahead, a day that does not exist or another format is dropped', () {
+      expect(sharedDueDay('2026-12-06', now: now), isNull);
+      expect(sharedDueDay('2028-12-08', now: now), isNull);
+      expect(sharedDueDay('2027-02-30', now: now), isNull);
+      expect(sharedDueDay('07/01/2027', now: now), isNull);
+      expect(sharedDueDay('2027-01-07T10:00', now: now), isNull);
+      expect(sharedDueDay(null, now: now), isNull);
+    });
+
+    test('without one the task has no due date', () {
+      expect(sharedTaskDraft(subject: 'Fix later', now: now).dueDate, isNull);
+    });
+  });
 }

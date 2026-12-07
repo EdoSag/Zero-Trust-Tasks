@@ -302,6 +302,7 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
       final draft = sharedTaskDraft(
         subject: uri.queryParameters['subject'],
         text: uri.queryParameters['text'],
+        due: uri.queryParameters['due'],
       );
       navigator.push(MaterialPageRoute<void>(builder: (_) => AddTaskScreen(draft: draft)));
     } else if (uri.host == 'task') {

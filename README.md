@@ -33,8 +33,11 @@ filters, insights and backup files.
   to people and comment on them.
 - **Linked with the other apps:** link a task to notes and contacts, let ZT
   Calendar's Planner find time for it, show a list in a ZT Family circle,
-  count ticked tasks in ZT Quests, and pick a task's text from ZT Keyboard
-  ("Insert from ZT apps").
+  count ticked tasks in ZT Quests, pick a task's text from ZT Keyboard
+  ("Insert from ZT apps"), and take "Fix later" tasks and letter reminders
+  from ZT Privacy. Text shared to ZT Tasks opens the editor filled in; a
+  shared `bz.zerotrust.extra.DUE` extra (`yyyy-MM-dd`, today to two years
+  ahead) sets the day it's due. Nothing is saved until Save.
 - **Home screen widget** (Android): your list, tick off tasks and add new
   ones.
 - **Import** from Google Tasks (Google Takeout), Todoist (CSV or backup

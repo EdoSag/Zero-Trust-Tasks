@@ -355,6 +355,33 @@ void main() {
       expect(writer.saved.values.single.dueDate, DateTime(2027, 1, 7));
     });
 
+    testWidgets('a due day shared almost two years ahead still opens the date picker', (tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      manager.setShared(const []);
+      final now = DateTime.now();
+      final ahead = DateTime(now.year + 1, now.month + 8, 1);
+      final text = '${ahead.year}-${ahead.month.toString().padLeft(2, '0')}-01';
+      final draft = sharedTaskDraft(subject: 'Check the answer', due: text);
+      await tester.pumpWidget(host(AddTaskScreen(draft: draft)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.dueOn(text)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    test('a date picker range always takes in the date it opens on', () {
+      final first = DateTime(2026, 12, 7), last = DateTime(2027, 12, 7);
+      final later = pickerRange(DateTime(2028, 6, 1), first: first, last: last);
+      expect(later.first, first);
+      expect(later.last, DateTime(2028, 6, 1));
+      final past = pickerRange(DateTime(2026, 1, 3, 9, 30), first: first, last: last);
+      expect(past.first, DateTime(2026, 1, 3));
+      expect(past.last, last);
+    });
+
     testWidgets('editing an old task without touching the Planner adds nothing to it', (tester) async {
       tester.view.physicalSize = const Size(1080, 4000);
       tester.view.devicePixelRatio = 2;

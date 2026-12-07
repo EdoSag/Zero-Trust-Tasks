@@ -573,11 +573,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     ),
               onTap: () async {
                 final ctx = context;
+                final now = DateTime.now();
+                final initial = _dueDate ?? now;
+                final range = pickerRange(
+                  initial,
+                  first: now,
+                  // Two years, as far ahead as a shared due day can be.
+                  last: DateTime(now.year + 2, now.month, now.day),
+                );
                 final date = await showDatePicker(
                   context: ctx,
-                  initialDate: _dueDate ?? DateTime.now(),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  initialDate: initial,
+                  firstDate: range.first,
+                  lastDate: range.last,
                 );
                 if (date == null || !ctx.mounted) return;
                 final time = await showTimePicker(
@@ -615,11 +623,17 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     ),
               onTap: () async {
                 final ctx = context;
+                final initial = _reminderAt ?? DateTime.now();
+                final range = pickerRange(
+                  initial,
+                  first: DateTime.now(),
+                  last: DateTime.now().add(const Duration(days: 365)),
+                );
                 final date = await showDatePicker(
                   context: ctx,
-                  initialDate: _reminderAt ?? DateTime.now(),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  initialDate: initial,
+                  firstDate: range.first,
+                  lastDate: range.last,
                 );
                 if (date == null || !ctx.mounted) return;
                 final time = await showTimePicker(
@@ -1041,4 +1055,18 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       ),
     );
   }
+}
+
+/// [first] to [last], widened to take in [initial]: a date picker asserts
+/// when the date it opens on is outside its range, which happens for a task
+/// whose date is already past or was set further ahead (a share from ZT
+/// Privacy can set a due day up to two years away).
+@visibleForTesting
+({DateTime first, DateTime last}) pickerRange(DateTime initial,
+    {required DateTime first, required DateTime last}) {
+  final day = DateTime(initial.year, initial.month, initial.day);
+  return (
+    first: day.isBefore(first) ? day : first,
+    last: initial.isAfter(last) ? initial : last,
+  );
 }

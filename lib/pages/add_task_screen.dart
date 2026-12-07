@@ -134,8 +134,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       _selectedPriority = task.priority;
       _startDate = task.startDate;
       _dueDate = task.dueDate;
-      if (task.dueDate != null) {
-        _dueTime = TimeOfDay.fromDateTime(task.dueDate!);
+      // A day-only due date (midnight, as imports and shared tasks keep it)
+      // shows no time; saving keeps the same moment either way.
+      final due = task.dueDate;
+      if (due != null && (due.hour != 0 || due.minute != 0)) {
+        _dueTime = TimeOfDay.fromDateTime(due);
       }
       _reminderAt = task.reminderAt;
       _tags = List.of(task.tags);

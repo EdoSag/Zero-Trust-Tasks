@@ -35,6 +35,10 @@ class MainActivity : FlutterFragmentActivity() {
     private var links: MethodChannel? = null
     private val pendingLinks = mutableListOf<String>()
     private var shareChannel: MethodChannel? = null
+    private companion object {
+        const val EXTRA_DUE = "bz.zerotrust.extra.DUE"
+    }
+
     private var pendingShare: Map<String, String?>? = null
 
     /** ZT Keyboard is waiting for the user to pick a text here (see [TextPick]). */
@@ -109,7 +113,10 @@ class MainActivity : FlutterFragmentActivity() {
         val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(10_000)
         val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(500)
         if (text.isNullOrBlank() && subject.isNullOrBlank()) return null
-        return mapOf("text" to text, "subject" to subject)
+        // A day the task is due (yyyy-MM-dd), from ZT Privacy's "Fix later"
+        // and letter reminders; the editor still asks before saving.
+        val due = intent.getStringExtra(EXTRA_DUE)?.take(10)
+        return mapOf("text" to text, "subject" to subject, "due" to due)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

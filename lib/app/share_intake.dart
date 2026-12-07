@@ -8,9 +8,10 @@ import 'package:zero_trust_tasks/models/task.dart';
 /// A task made from text another app shared ("Read later in ZT Tasks" from
 /// ZT Browser, or Android's share sheet): the title is the subject (or the
 /// first line that isn't an address), web addresses go into the task's
-/// links, and any other text into its description. Nothing is saved until
-/// the person taps Save in the editor.
-Task sharedTaskDraft({String? subject, String? text}) {
+/// links, and any other text into its description. [due] (yyyy-MM-dd, sent
+/// by ZT Privacy) is the day it's due, kept only from today to two years
+/// ahead. Nothing is saved until the person taps Save in the editor.
+Task sharedTaskDraft({String? subject, String? text, String? due, DateTime? now}) {
   final body = (text ?? '').trim();
   final urls = <String>[];
   final prose = body.replaceAllMapped(_url, (m) {
@@ -30,7 +31,26 @@ Task sharedTaskDraft({String? subject, String? text}) {
     for (final l in lines)
       if (l != title) l,
   ].join('\n');
-  return Task.create(title: title, description: rest.isEmpty ? null : rest, links: urls.toSet().toList());
+  return Task.create(
+    title: title,
+    description: rest.isEmpty ? null : rest,
+    links: urls.toSet().toList(),
+    dueDate: sharedDueDay(due, now: now ?? DateTime.now()),
+  );
+}
+
+/// The day in [value] (yyyy-MM-dd) as a day-only due date, or null when it
+/// isn't one, is past, or is more than two years ahead of [now].
+DateTime? sharedDueDay(String? value, {required DateTime now}) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value?.trim() ?? '');
+  if (m == null) return null;
+  final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!), d = int.parse(m.group(3)!);
+  final day = DateTime(y, mo, d);
+  // DateTime rolls "2027-02-30" over to March: not a real day.
+  if (day.year != y || day.month != mo || day.day != d) return null;
+  final today = DateTime(now.year, now.month, now.day);
+  if (day.isBefore(today) || day.isAfter(DateTime(today.year + 2, today.month, today.day))) return null;
+  return day;
 }
 
 /// [line] without the bits of punctuation an address leaves behind ("."
@@ -86,6 +106,7 @@ class ShareIntake {
     if (args is! Map) return;
     final text = args['text'] as String?;
     final subject = args['subject'] as String?;
+    final due = args['due'] as String?;
     if ((text ?? '').trim().isEmpty && (subject ?? '').trim().isEmpty) return;
     _ref
         .read(widgetLaunchProvider.notifier)
@@ -93,7 +114,11 @@ class ShareIntake {
           Uri(
             scheme: 'zerotrusttasks',
             host: 'shared',
-            queryParameters: <String, String>{if (text != null) 'text': text, if (subject != null) 'subject': subject},
+            queryParameters: <String, String>{
+              if (text != null) 'text': text,
+              if (subject != null) 'subject': subject,
+              if (due != null) 'due': due,
+            },
           ),
         );
   }

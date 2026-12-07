@@ -35,10 +35,6 @@ class MainActivity : FlutterFragmentActivity() {
     private var links: MethodChannel? = null
     private val pendingLinks = mutableListOf<String>()
     private var shareChannel: MethodChannel? = null
-    private companion object {
-        const val EXTRA_DUE = "bz.zerotrust.extra.DUE"
-    }
-
     private var pendingShare: Map<String, String?>? = null
 
     /** ZT Keyboard is waiting for the user to pick a text here (see [TextPick]). */
@@ -240,6 +236,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     companion object {
+        /** The day a shared task is due (yyyy-MM-dd), from ZT Privacy. */
+        private const val EXTRA_DUE = "bz.zerotrust.extra.DUE"
         private const val REQUEST_TRACK_TIME = 4107
         private const val TIME_PACKAGE = "dev.sagron.zerotrusttime"
         private const val ACTION_TRACK_TIME = "bz.zerotrust.action.TRACK_TIME"

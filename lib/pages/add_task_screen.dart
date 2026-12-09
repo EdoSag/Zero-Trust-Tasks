@@ -307,7 +307,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       await _savePlace(newTask.id);
     }
     if (mounted) {
-      Navigator.pop(context);
+      // True tells whoever opened the editor that the task was saved.
+      Navigator.pop(context, true);
     }
   }
 

@@ -1,7 +1,7 @@
 name: zero_trust_tasks
 description: End-to-end encrypted tasks and reminders, part of the Zero-Trust apps.
 publish_to: none
-version: 0.15.0+32
+version: 0.16.0+33
 environment:
   sdk: ^3.8.0
 
@@ -44,6 +44,14 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_assist
+      ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
+  # ZT Assist hands "add a task" and "mark a task done" to this app, which
+  # shows its own filled editor and saves on the person's tap (see
+  # lib/app/action_intake.dart). Same commit as the packages above.
+  zt_actions:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_actions
       ref: c1aafc081be6947a727c91726ad5e03f25193e30  # v1.3.0
   flutter_riverpod: ^3.5.0
   shared_preferences: ^2.5.3

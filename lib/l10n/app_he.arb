@@ -460,5 +460,9 @@
   "assistLoadFailed": "ZT Assist לא הצליח לטעון את המודל. ייתכן שחסר זיכרון פנוי בטלפון: כדאי לסגור אפליקציות אחרות ולנסות שוב.",
   "assistNeedsUpdate": "צריך לעדכן את ZT Assist כדי שיוכל לעשות את זה.",
   "assistStopped": "ZT Assist נעצר באמצע. אפשר לנסות שוב.",
-  "assistFailed": "ZT Assist לא הצליח לענות. אפשר לנסות שוב."
+  "assistFailed": "ZT Assist לא הצליח לענות. אפשר לנסות שוב.",
+  "actionNoTitle": "למשימה אין שם.",
+  "actionNoSuchTask": "אין ב-ZT Tasks משימה פתוחה בשם \"{title}\".",
+  "actionMarkDoneTitle": "לסמן כבוצעה?",
+  "actionMarkDone": "סימון כבוצעה"
 }

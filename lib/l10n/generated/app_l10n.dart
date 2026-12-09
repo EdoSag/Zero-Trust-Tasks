@@ -2862,6 +2862,30 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'ZT Assist could not answer. Try again.'**
   String get assistFailed;
+
+  /// No description provided for @actionNoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The task has no name.'**
+  String get actionNoTitle;
+
+  /// No description provided for @actionNoSuchTask.
+  ///
+  /// In en, this message translates to:
+  /// **'No open task named \"{title}\" in ZT Tasks.'**
+  String actionNoSuchTask(String title);
+
+  /// No description provided for @actionMarkDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as done?'**
+  String get actionMarkDoneTitle;
+
+  /// No description provided for @actionMarkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark done'**
+  String get actionMarkDone;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zero_trust_tasks/app/action_intake.dart';
 import 'package:zero_trust_tasks/app/share_intake.dart';
 import 'package:zero_trust_tasks/app/widget_launch.dart';
 import 'package:zero_trust_tasks/core/services/home_widget_service.dart';
@@ -16,6 +17,7 @@ import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zero_trust_tasks/platform/keyboard_pick.dart';
 import 'package:zero_trust_tasks/platform/links.dart';
 import 'package:zero_trust_tasks/places/task_place_reminders.dart';
+import 'package:zt_actions/zt_actions.dart';
 import 'package:zt_places/zt_places.dart';
 import 'package:zero_trust_tasks/sharing/shared_list_pages.dart';
 import 'package:zero_trust_tasks/sharing/shared_lists.dart';
@@ -120,6 +122,7 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
       _loaded = true;
       unawaited(_applyPending());
       _openWidgetLaunch();
+      unawaited(_takeAction());
     }
     _scheduleWidgetWrite();
   }
@@ -274,6 +277,49 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
       context,
     ).push<PickedText>(MaterialPageRoute(builder: (_) => PickForKeyboardPage(wantItem: wantItem)));
     await KeyboardPick.finish(picked?.text, itemId: picked?.task.id, title: picked?.task.title);
+  }
+
+  /// An action ZT Assist handed over ("add a task", "mark a task done"):
+  /// shown filled in once the tasks are open, saved only on a tap, and
+  /// answered, which closes this screen and returns to ZT Assist.
+  Future<void> _takeAction() async {
+    final actions = ZtActions.instance;
+    final call = await actions.incoming();
+    if (call == null || !mounted) return;
+    final manager = ref.read(taskManagerProvider);
+    // Shared tasks and the lists are read on their own, after the private
+    // tasks: acting before them would miss a shared task or a named list.
+    // Not waited for longer than a few seconds, so an account without them
+    // (or no network) still gets its answer.
+    for (var i = 0; i < 50 && !(manager.sharedReady && ref.read(taskListProvider).isLoaded); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return;
+    }
+    final navigator = Navigator.of(context);
+    ZtActionResult result;
+    try {
+      result = await runTaskAction(
+        context,
+        call,
+        tasks: manager.tasks,
+        lists: ref.read(taskListProvider).lists,
+        openEditor: (draft) async =>
+            await navigator.push<bool>(
+              MaterialPageRoute(builder: (_) => AddTaskScreen(draft: draft)),
+            ) ==
+            true,
+        // Done elsewhere while the question was open: left done, not
+        // flipped back to open.
+        complete: (id) async {
+          final now = manager.tasks.where((task) => task.id == id).firstOrNull;
+          if (now == null || now.isCompleted) return;
+          await manager.toggleTaskComplete(id);
+        },
+      );
+    } on Object {
+      result = const ZtActionResult(ZtActionStatus.failed);
+    }
+    await actions.answer(result);
   }
 
   void _openWidgetLaunch() {

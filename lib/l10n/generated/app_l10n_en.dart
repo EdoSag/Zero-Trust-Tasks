@@ -1756,4 +1756,18 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get assistFailed => 'ZT Assist could not answer. Try again.';
+
+  @override
+  String get actionNoTitle => 'The task has no name.';
+
+  @override
+  String actionNoSuchTask(String title) {
+    return 'No open task named \"$title\" in ZT Tasks.';
+  }
+
+  @override
+  String get actionMarkDoneTitle => 'Mark as done?';
+
+  @override
+  String get actionMarkDone => 'Mark done';
 }

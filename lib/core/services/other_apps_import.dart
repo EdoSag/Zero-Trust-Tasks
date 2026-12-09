@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:uuid/uuid.dart';
 import 'package:zero_trust_tasks/models/sub_task.dart';
 import 'package:zero_trust_tasks/models/task.dart';
@@ -163,13 +164,38 @@ class OtherAppsImporter {
       t.tags,
       [for (final s in t.subTasks) [s.title, s.isCompleted]],
     ]);
-    // FNV-1a, 64 bit: short, stable across runs and devices.
-    var h = 0xcbf29ce484222325;
-    for (final b in utf8.encode(text)) {
+    final bytes = utf8.encode(text);
+    return kIsWeb ? fnv1a64Wide(bytes) : fnv1a64(bytes);
+  }
+
+  // FNV-1a, 64 bit: short, stable across runs and devices. The numbers are
+  // parsed, not written as literals, because a browser build refuses whole
+  // numbers this large in the source.
+  static final int _fnvOffset = int.parse('-340d631b7bdddcdb', radix: 16);
+  static const int _fnvPrime = 0x100000001b3;
+
+  @visibleForTesting
+  static String fnv1a64(List<int> bytes) {
+    var h = _fnvOffset;
+    for (final b in bytes) {
       h ^= b;
-      h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+      h = h * _fnvPrime;
     }
-    return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
+    return h.toRadixString(16).padLeft(16, '0');
+  }
+
+  /// The same hash with [BigInt], for the browser, where whole numbers
+  /// stop being exact past 2^53. Gives the same text as the phone does, so
+  /// a fingerprint saved on one is recognized on the other.
+  @visibleForTesting
+  static String fnv1a64Wide(List<int> bytes) {
+    final prime = BigInt.from(_fnvPrime);
+    final mask = (BigInt.one << 64) - BigInt.one;
+    var h = BigInt.parse('cbf29ce484222325', radix: 16);
+    for (final b in bytes) {
+      h = ((h ^ BigInt.from(b)) * prime) & mask;
+    }
+    return h.toSigned(64).toRadixString(16).padLeft(16, '0');
   }
 
   static String _id(String kind, String key) => _uuid.v5(Namespace.url.value, 'import:$kind:$key');

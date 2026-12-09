@@ -114,7 +114,7 @@ Future<ZtActionResult> runTaskAction(
   if (!context.mounted) return const ZtActionResult(ZtActionStatus.cancelled);
   final picked = await showDialog<Task>(
     context: context,
-    builder: (_) => _CompleteDialog(matches: matches.take(6).toList()),
+    builder: (_) => _CompleteDialog(matches: matches),
   );
   if (picked == null) return const ZtActionResult(ZtActionStatus.cancelled);
   await complete(picked.id);

@@ -287,6 +287,14 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
     final call = await actions.incoming();
     if (call == null || !mounted) return;
     final manager = ref.read(taskManagerProvider);
+    // Shared tasks and the lists are read on their own, after the private
+    // tasks: acting before them would miss a shared task or a named list.
+    // Not waited for longer than a few seconds, so an account without them
+    // (or no network) still gets its answer.
+    for (var i = 0; i < 50 && !(manager.sharedReady && ref.read(taskListProvider).isLoaded); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return;
+    }
     final navigator = Navigator.of(context);
     ZtActionResult result;
     try {
@@ -300,7 +308,13 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
               MaterialPageRoute(builder: (_) => AddTaskScreen(draft: draft)),
             ) ==
             true,
-        complete: manager.toggleTaskComplete,
+        // Done elsewhere while the question was open: left done, not
+        // flipped back to open.
+        complete: (id) async {
+          final now = manager.tasks.where((task) => task.id == id).firstOrNull;
+          if (now == null || now.isCompleted) return;
+          await manager.toggleTaskComplete(id);
+        },
       );
     } on Object {
       result = const ZtActionResult(ZtActionStatus.failed);

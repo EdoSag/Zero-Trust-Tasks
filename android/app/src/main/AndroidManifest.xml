@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     
     <application
+        android:allowBackup="false"
         android:supportsRtl="true"
         android:label="ZT Tasks"
         android:name="${applicationName}"
@@ -69,6 +70,16 @@
                 <action android:name="bz.zerotrust.action.OPEN_ITEM"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
+            <!-- ZT Assist hands an action over ("add a task", "mark a task
+                 done"): Tasks opens its own filled editor and saves only on
+                 the person's tap. The zt_actions plugin takes the call only
+                 from ZT Assist signed with this app's own key. -->
+            <intent-filter>
+                <action android:name="bz.zerotrust.action.RUN"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <meta-data android:name="bz.zerotrust.actions" android:value="tasks.add,tasks.complete"/>
+            <meta-data android:name="bz.zerotrust.actions.protocol" android:value="1"/>
             <!-- Text shared from other apps (ZT Browser's "Read later in ZT
                  Tasks", or any share sheet) opens the task editor filled in. -->
             <intent-filter>

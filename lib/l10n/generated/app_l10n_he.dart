@@ -1752,4 +1752,18 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get assistFailed => 'ZT Assist לא הצליח לענות. אפשר לנסות שוב.';
+
+  @override
+  String get actionNoTitle => 'למשימה אין שם.';
+
+  @override
+  String actionNoSuchTask(String title) {
+    return 'אין ב-ZT Tasks משימה פתוחה בשם \"$title\".';
+  }
+
+  @override
+  String get actionMarkDoneTitle => 'לסמן כבוצעה?';
+
+  @override
+  String get actionMarkDone => 'סימון כבוצעה';
 }

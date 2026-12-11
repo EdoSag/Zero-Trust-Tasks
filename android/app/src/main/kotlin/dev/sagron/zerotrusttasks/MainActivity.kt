@@ -109,7 +109,10 @@ class MainActivity : FlutterFragmentActivity() {
         val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(10_000)
         val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(500)
         if (text.isNullOrBlank() && subject.isNullOrBlank()) return null
-        return mapOf("text" to text, "subject" to subject)
+        // A day the task is due (yyyy-MM-dd), from ZT Privacy's "Fix later"
+        // and letter reminders; the editor still asks before saving.
+        val due = intent.getStringExtra(EXTRA_DUE)?.take(10)
+        return mapOf("text" to text, "subject" to subject, "due" to due)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -233,6 +236,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     companion object {
+        /** The day a shared task is due (yyyy-MM-dd), from ZT Privacy. */
+        private const val EXTRA_DUE = "bz.zerotrust.extra.DUE"
         private const val REQUEST_TRACK_TIME = 4107
         private const val TIME_PACKAGE = "dev.sagron.zerotrusttime"
         private const val ACTION_TRACK_TIME = "bz.zerotrust.action.TRACK_TIME"

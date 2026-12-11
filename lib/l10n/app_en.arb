@@ -1064,7 +1064,13 @@
   "listAutoPlanHint": "Every task added to this list gets Auto-schedule",
   "listFamilyCircle": "Show in ZT Family",
   "listFamilyCircleOn": "Shown in the family hub of {circle}. Everyone in that circle sees this list's tasks.",
-  "@listFamilyCircleOn": {"placeholders": {"circle": {"type": "String"}}},
+  "@listFamilyCircleOn": {
+    "placeholders": {
+      "circle": {
+        "type": "String"
+      }
+    }
+  },
   "listFamilyCircleOff": "Show this list in your ZT Family circle's hub",
   "listFamilyCircleNone": "Create or join a circle in ZT Family first",
   "listFamilyCirclePick": "Which circle?",
@@ -1195,5 +1201,16 @@
   "assistLoadFailed": "ZT Assist could not load its model. The phone may be short of free memory: close other apps and try again.",
   "assistNeedsUpdate": "ZT Assist needs an update before it can do this.",
   "assistStopped": "ZT Assist stopped in the middle. Try again.",
-  "assistFailed": "ZT Assist could not answer. Try again."
+  "assistFailed": "ZT Assist could not answer. Try again.",
+  "actionNoTitle": "The task has no name.",
+  "actionNoSuchTask": "No open task named \"{title}\" in ZT Tasks.",
+  "@actionNoSuchTask": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "actionMarkDoneTitle": "Mark as done?",
+  "actionMarkDone": "Mark done"
 }

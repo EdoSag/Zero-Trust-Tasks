@@ -22,6 +22,7 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final local = ref.watch(ztLocalVaultOpenProvider);
     return ZtSettingsPage(
       showSyncStatus: true,
       onSignedOut: () {},
@@ -43,18 +44,23 @@ class SettingsPage extends ConsumerWidget {
           subtitle: Text(context.l10n.importFromOtherAppsHint),
           onTap: () => _importOther(context, ref),
         ),
-        ListTile(
-          leading: const Icon(Icons.file_upload_outlined),
-          title: Text(context.l10n.exportBackupFile),
-          subtitle: Text(context.l10n.encryptedOnlyYourAccountCan),
-          onTap: () => _export(context, ref),
-        ),
-        ListTile(
-          leading: const Icon(Icons.file_download_outlined),
-          title: Text(context.l10n.importBackupFile),
-          subtitle: Text(context.l10n.addsTasksFromAZtasks),
-          onTap: () => _import(context, ref),
-        ),
+        // A backup file is sealed with the account's key. Without an
+        // account the key lives only on this device, so such a file would
+        // be lost with it: "Export my data" above is the copy to keep.
+        if (!local) ...[
+          ListTile(
+            leading: const Icon(Icons.file_upload_outlined),
+            title: Text(context.l10n.exportBackupFile),
+            subtitle: Text(context.l10n.encryptedOnlyYourAccountCan),
+            onTap: () => _export(context, ref),
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_download_outlined),
+            title: Text(context.l10n.importBackupFile),
+            subtitle: Text(context.l10n.addsTasksFromAZtasks),
+            onTap: () => _import(context, ref),
+          ),
+        ],
       ],
       appSection: [
         ListTile(

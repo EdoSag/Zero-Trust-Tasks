@@ -134,8 +134,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       _selectedPriority = task.priority;
       _startDate = task.startDate;
       _dueDate = task.dueDate;
-      if (task.dueDate != null) {
-        _dueTime = TimeOfDay.fromDateTime(task.dueDate!);
+      // A day-only due date (midnight, as imports and shared tasks keep it)
+      // shows no time; saving keeps the same moment either way.
+      final due = task.dueDate;
+      if (due != null && (due.hour != 0 || due.minute != 0)) {
+        _dueTime = TimeOfDay.fromDateTime(due);
       }
       _reminderAt = task.reminderAt;
       _tags = List.of(task.tags);
@@ -304,7 +307,8 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       await _savePlace(newTask.id);
     }
     if (mounted) {
-      Navigator.pop(context);
+      // True tells whoever opened the editor that the task was saved.
+      Navigator.pop(context, true);
     }
   }
 
@@ -570,11 +574,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     ),
               onTap: () async {
                 final ctx = context;
+                final now = DateTime.now();
+                final initial = _dueDate ?? now;
+                final range = pickerRange(
+                  initial,
+                  first: now,
+                  // Two years, as far ahead as a shared due day can be.
+                  last: DateTime(now.year + 2, now.month, now.day),
+                );
                 final date = await showDatePicker(
                   context: ctx,
-                  initialDate: _dueDate ?? DateTime.now(),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  initialDate: initial,
+                  firstDate: range.first,
+                  lastDate: range.last,
                 );
                 if (date == null || !ctx.mounted) return;
                 final time = await showTimePicker(
@@ -612,11 +624,17 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                     ),
               onTap: () async {
                 final ctx = context;
+                final initial = _reminderAt ?? DateTime.now();
+                final range = pickerRange(
+                  initial,
+                  first: DateTime.now(),
+                  last: DateTime.now().add(const Duration(days: 365)),
+                );
                 final date = await showDatePicker(
                   context: ctx,
-                  initialDate: _reminderAt ?? DateTime.now(),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                  initialDate: initial,
+                  firstDate: range.first,
+                  lastDate: range.last,
                 );
                 if (date == null || !ctx.mounted) return;
                 final time = await showTimePicker(
@@ -1038,4 +1056,18 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       ),
     );
   }
+}
+
+/// [first] to [last], widened to take in [initial]: a date picker asserts
+/// when the date it opens on is outside its range, which happens for a task
+/// whose date is already past or was set further ahead (a share from ZT
+/// Privacy can set a due day up to two years away).
+@visibleForTesting
+({DateTime first, DateTime last}) pickerRange(DateTime initial,
+    {required DateTime first, required DateTime last}) {
+  final day = DateTime(initial.year, initial.month, initial.day);
+  return (
+    first: day.isBefore(first) ? day : first,
+    last: initial.isAfter(last) ? initial : last,
+  );
 }

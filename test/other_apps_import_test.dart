@@ -102,6 +102,19 @@ void main() {
       expect(later.extra[key], first.extra[key]);
       expect(changed.extra[key], isNot(first.extra[key]));
     });
+
+    test('the browser makes the same fingerprint as the phone', () {
+      // Values from the first version of the hash: saved fingerprints must
+      // keep matching.
+      final known = {'': '-340d631b7bdddcdb', 'a': '-509c23b379fe1374', 'שלום': '-543cea37fcffdc3a'};
+      for (final e in known.entries) {
+        final data = utf8.encode(e.key);
+        expect(OtherAppsImporter.fnv1a64(data), e.value);
+        expect(OtherAppsImporter.fnv1a64Wide(data), e.value);
+      }
+      final long = utf8.encode('Plan the trip, משימה חדשה ' * 40);
+      expect(OtherAppsImporter.fnv1a64Wide(long), OtherAppsImporter.fnv1a64(long));
+    });
   });
 
   group('Microsoft To Do', () {

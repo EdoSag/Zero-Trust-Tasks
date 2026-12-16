@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
-
-import 'package:zero_trust_tasks/suite/linked_items.dart';
+import 'package:zero_trust_tasks/l10n/l10n.dart';
+import 'package:zt_suite_items/zt_suite_items.dart';
 
 /// The sibling apps Tasks reads: a note in ZT Notes or a person in ZT
 /// Contacts that a task links to, and the times ZT Calendar's Planner set
@@ -23,207 +21,72 @@ enum LinkedApp {
   final String label;
 }
 
-/// The other apps' keys for the unlocked account, derived from the account
-/// key at unlock (see AppGate) and zeroed when the vault locks.
+/// The other apps' keys for the unlocked account, by app id, derived from
+/// the account key at unlock (see AppGate) and zeroed when the vault locks.
 final linkedKeysProvider =
-    NotifierProvider<LinkedKeys, Map<LinkedApp, Uint8List>>(LinkedKeys.new);
-
-class LinkedKeys extends Notifier<Map<LinkedApp, Uint8List>> {
-  /// The same map as [state], kept here so it can be zeroed on dispose
-  /// (a notifier can't read its state while it is being disposed).
-  Map<LinkedApp, Uint8List> _keys = const {};
-
-  @override
-  Map<LinkedApp, Uint8List> build() {
-    ref.listen(vaultControllerProvider, (_, VaultState next) {
-      if (next is VaultLocked) clear();
-    });
-    ref.onDispose(_zero);
-    return const {};
-  }
-
-  /// Derives each linked app's key from [dek]. Doesn't take ownership of
-  /// [dek].
-  Future<void> deriveFrom(Uint8List dek) async {
-    final keys = <LinkedApp, Uint8List>{
-      for (final app in LinkedApp.values)
-        app: await KeyHierarchy.appKey(dek, app.appId),
-    };
-    _zero();
-    _keys = keys;
-    state = keys;
-  }
-
-  void clear() {
-    _zero();
-    _keys = const {};
-    state = const {};
-  }
-
-  void _zero() {
-    for (final key in _keys.values) {
-      key.fillRange(0, key.length, 0);
-    }
-  }
-}
-
-/// Lets the engine pull another app's items but never upload: Tasks only
-/// reads Notes, Contacts and Calendar.
-class ReadOnlySyncBackend implements SyncBackend {
-  ReadOnlySyncBackend(this.inner);
-  final SyncBackend inner;
-
-  @override
-  Future<List<RemoteItem>> pull(String app, {DateTime? since}) =>
-      inner.pull(app, since: since);
-
-  @override
-  Future<List<RemoteItem>> fetch(String app, Set<String> itemIds) =>
-      inner.fetch(app, itemIds);
-
-  @override
-  Future<Set<String>> pushAll(String app, List<RemoteItem> items) async {
-    if (items.isNotEmpty) {
-      throw StateError('Tasks never writes $app items');
-    }
-    return <String>{};
-  }
-
-  @override
-  Future<void> Function() subscribe(
-    String app,
-    void Function(RemoteItem) onChange,
-  ) => inner.subscribe(app, onChange);
-}
-
-/// Tasks' own encrypted copy of a sibling app's items, opened with that
-/// app's key and kept up to date from the account. Separate from the other
-/// app's own file; deleting it loses nothing.
-final linkedMirrorProvider = FutureProvider.family<LinkedMirror, LinkedApp>((
-  ref,
-  app,
-) async {
-  final unlocked = ref.watch(linkedKeysProvider.select((m) => m[app]));
-  if (unlocked == null) throw const VaultIsLocked();
-  final key = Uint8List.fromList(unlocked);
-  var disposed = false;
-  ref.onDispose(() {
-    disposed = true;
-    key.fillRange(0, key.length, 0);
-  });
-  final userId = ref.watch(accountServiceProvider).currentUserId;
-  if (userId == null) throw StateError('Not signed in');
-  final path = await ZtLocalStore.pathFor(
-    appId: 'tasks_${app.appId}',
-    userId: userId,
-  );
-  ZtLocalStore store;
-  try {
-    store = await ZtLocalStore.open(appKey: key, path: path);
-  } on LocalStoreUnreadable {
-    await ZtLocalStore.moveAside(path);
-    store = await ZtLocalStore.open(appKey: key, path: path);
-  }
-  final deviceId = await ref.watch(ztDeviceIdProvider.future);
-  final backend = ref.watch(ztSyncBackendProvider);
-  final engine = await ItemSyncEngine.fromVault(
-    appId: app.appId,
-    appKey: key,
-    deviceId: deviceId,
-    store: store,
-    backend: ReadOnlySyncBackend(backend),
-  );
-  final mirror = LinkedMirror(app: app, store: store, engine: engine);
-  if (disposed) {
-    await mirror.close();
-    throw const VaultIsLocked();
-  }
-  ref.onDispose(mirror.close);
-  mirror.start();
-  return mirror;
-});
-
-class LinkedMirror {
-  LinkedMirror({required this.app, required this.store, required this.engine});
-
-  final LinkedApp app;
-  final ZtLocalStore store;
-  final ItemSyncEngine engine;
-  AppLifecycleListener? _lifecycle;
-  final _refreshed = StreamController<void>.broadcast();
-
-  /// Pulls now, then follows live changes, and pulls again on resume.
-  void start() {
-    refresh().ignore();
-    engine.startLive();
-    _lifecycle = AppLifecycleListener(onResume: () => refresh().ignore());
-  }
-
-  Future<void> refresh() async {
-    try {
-      await engine.sync();
-    } on Object {
-      // Offline: what's already on this device still shows.
-    }
-    if (!_refreshed.isClosed) _refreshed.add(null);
-  }
-
-  Stream<List<LocalItem>> watch() async* {
-    yield await store.liveItems();
-    await for (final _ in _merge(store.changes, _refreshed.stream)) {
-      yield await store.liveItems();
-    }
-  }
-
-  Future<void> close() async {
-    _lifecycle?.dispose();
-    await _refreshed.close();
-    await engine.close();
-    await store.close();
-  }
-
-  static Stream<void> _merge(Stream<Object?> a, Stream<Object?> b) {
-    late final StreamController<void> controller;
-    StreamSubscription<Object?>? sa;
-    StreamSubscription<Object?>? sb;
-    controller = StreamController<void>(
-      onListen: () {
-        sa = a.listen((_) => controller.add(null));
-        sb = b.listen((_) => controller.add(null));
-      },
-      onCancel: () async {
-        await sa?.cancel();
-        await sb?.cancel();
-      },
+    NotifierProvider<ZtSiblingKeys, Map<String, Uint8List>>(
+      () => ZtSiblingKeys({for (final app in LinkedApp.values) app.appId}),
     );
-    return controller.stream;
-  }
-}
+
+/// Tasks' own encrypted copy of a sibling app's items (`tasks_notes`,
+/// `tasks_contacts`, `tasks_calendar`), opened with that app's key and kept
+/// up to date from the account, read only. Separate from the other app's
+/// own file; deleting it loses nothing.
+final linkedMirrorProvider = FutureProvider.family<ZtSiblingMirror, LinkedApp>(
+  (ref, app) => openSiblingMirror(
+    ref,
+    reader: 'tasks',
+    appId: app.appId,
+    key: ref.watch(linkedKeysProvider.select((m) => m[app.appId])),
+  ),
+);
 
 /// [app]'s items as Tasks' mirror holds them, kept current.
-Stream<List<LocalItem>> linkedItems(Ref ref, LinkedApp app) => _items(ref, app);
-
-Stream<List<LocalItem>> _items(Ref ref, LinkedApp app) async* {
+Stream<List<LocalItem>> linkedItems(Ref ref, LinkedApp app) async* {
   final mirror = await ref.watch(linkedMirrorProvider(app).future);
   yield* mirror.watch();
 }
 
 /// ZT Notes notes (not trashed), newest first. Empty until the first pull.
-final linkedNotesProvider = StreamProvider<List<LinkedNote>>((ref) async* {
-  await for (final items in _items(ref, LinkedApp.notes)) {
+final linkedNotesProvider = StreamProvider<List<SuiteNote>>((ref) async* {
+  await for (final items in linkedItems(ref, LinkedApp.notes)) {
     yield [
       for (final i in items)
-        ?LinkedNote.fromItem(i.itemId, i.json, i.updatedAt),
+        if (SuiteNote.fromItem(i.itemId, i.json, i.updatedAt) case final note?
+            when !note.trashed)
+          note,
     ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 });
 
 /// ZT Contacts contacts, by name.
-final linkedContactsProvider = StreamProvider<List<LinkedContact>>((
-  ref,
-) async* {
-  await for (final items in _items(ref, LinkedApp.contacts)) {
-    yield [for (final i in items) ?LinkedContact.fromItem(i.itemId, i.json)]
+final linkedContactsProvider = StreamProvider<List<SuiteContact>>((ref) async* {
+  await for (final items in linkedItems(ref, LinkedApp.contacts)) {
+    yield [for (final i in items) ?SuiteContact.fromItem(i.itemId, i.json)]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 });
+
+/// How Tasks shows a linked note: the first line of the text that isn't
+/// the title, under it.
+extension LinkedNoteText on SuiteNote {
+  /// The title, else the first line, else "Untitled note" in the app's
+  /// language.
+  String get shownTitle => displayTitle(currentL10n.untitledNote);
+
+  String get preview {
+    final shown = shownTitle;
+    for (final line in text.split('\n')) {
+      final t = line.trim();
+      if (t.isNotEmpty && t != shown) return t;
+    }
+    return '';
+  }
+}
+
+/// How Tasks shows a linked person: a phone number or email under the name.
+extension LinkedContactText on SuiteContact {
+  String get detail => phones.isNotEmpty
+      ? phones.first
+      : (emails.isNotEmpty ? emails.first : '');
+}

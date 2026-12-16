@@ -7,15 +7,30 @@ import 'package:zero_trust_tasks/components/quick_add_sheet.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zero_trust_tasks/models/task.dart';
 import 'package:zero_trust_tasks/suite/linked_apps.dart';
-import 'package:zero_trust_tasks/suite/linked_items.dart';
+import 'package:zt_suite_items/zt_suite_items.dart';
 
 final _notes = [
-  LinkedNote(id: 'n1', title: 'Trip plan', body: 'Trip plan\nBook the ferry', updatedAt: DateTime(2026, 11, 1)),
-  LinkedNote(id: 'n2', title: '', body: 'רשימת קניות\nחלב', updatedAt: DateTime(2026, 11, 2)),
+  SuiteNote(
+    id: 'n1',
+    title: 'Trip plan',
+    body: 'Trip plan\nBook the ferry',
+    updatedAt: DateTime(2026, 11, 1),
+  ),
+  SuiteNote(
+    id: 'n2',
+    title: '',
+    body: 'רשימת קניות\nחלב',
+    updatedAt: DateTime(2026, 11, 2),
+  ),
 ];
 const _contacts = [
-  LinkedContact(id: 'c1', name: 'Dana Levi', phones: ['+972 50 000 0000'], emails: ['dana@example.com']),
-  LinkedContact(id: 'c2', name: 'Plumber', phones: ['03 000 0000']),
+  SuiteContact(
+    id: 'c1',
+    name: 'Dana Levi',
+    phones: ['+972 50 000 0000'],
+    emails: ['dana@example.com'],
+  ),
+  SuiteContact(id: 'c2', name: 'Plumber', phones: ['03 000 0000']),
 ];
 
 class _Host extends StatefulWidget {
@@ -71,25 +86,66 @@ void main() {
 
   test('notes and contacts are read from the other apps\' items', () {
     final at = DateTime(2026, 11, 10);
-    expect(LinkedNote.fromItem('n', {'title': '', 'body': 'First line\nSecond'}, at)!.displayTitle, 'First line');
-    expect(LinkedNote.fromItem('n', {'title': '', 'body': 'First line\nSecond'}, at)!.preview, 'Second');
-    expect(LinkedNote.fromItem('n', {'kind': 'notebook', 'title': 'Work'}, at), isNull);
-    expect(LinkedNote.fromItem('n', {'title': 'Old', 'trashedAt': '2026-11-01'}, at), isNull);
+    expect(
+      SuiteNote.fromItem('n', {
+        'title': '',
+        'body': 'First line\nSecond',
+      }, at)!.shownTitle,
+      'First line',
+    );
+    expect(
+      SuiteNote.fromItem('n', {
+        'title': '',
+        'body': 'First line\nSecond',
+      }, at)!.preview,
+      'Second',
+    );
+    expect(
+      SuiteNote.fromItem('n', {'kind': 'notebook', 'title': 'Work'}, at),
+      isNull,
+    );
+    // Notes in the trash are read, and left out of the list.
+    expect(
+      SuiteNote.fromItem('n', {
+        'title': 'Old',
+        'trashedAt': '2026-11-01',
+      }, at)!.trashed,
+      isTrue,
+    );
+    // A checklist-only note takes its title and preview from the checklist.
+    final list = SuiteNote.fromItem('n', {
+      'title': '',
+      'body': '',
+      'checklist': [
+        {'text': 'Milk'},
+        {'text': 'Bread'},
+      ],
+    }, at)!;
+    expect(list.shownTitle, 'Milk');
+    expect(list.preview, 'Bread');
 
-    final c = LinkedContact.fromItem('c', {
+    final c = SuiteContact.fromItem('c', {
       'kind': 'contact',
       'firstName': 'Dana',
       'lastName': 'Levi',
       'phones': ['050-0000000'],
-      'emails': [
-        {'value': 'dana@example.com'},
-      ],
+      'emails': ['dana@example.com'],
     })!;
     expect(c.name, 'Dana Levi');
     expect(c.detail, '050-0000000');
     expect(c.emails, ['dana@example.com']);
-    expect(LinkedContact.fromItem('c', {'kind': 'contact', 'firstName': 'X', 'trashedAt': 'now'}), isNull);
-    expect(LinkedContact.fromItem('c', {'kind': 'group', 'name': 'Family'}), isNull);
+    expect(
+      SuiteContact.fromItem('c', {
+        'kind': 'contact',
+        'firstName': 'X',
+        'trashedAt': 'now',
+      }),
+      isNull,
+    );
+    expect(
+      SuiteContact.fromItem('c', {'kind': 'group', 'name': 'Family'}),
+      isNull,
+    );
   });
 
   testWidgets('linked notes and contacts show by name and can be removed', (tester) async {

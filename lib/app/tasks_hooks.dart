@@ -15,7 +15,6 @@ import 'package:zero_trust_tasks/pages/pick_for_keyboard_page.dart';
 import 'package:zero_trust_tasks/pages/task_details_screen.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zero_trust_tasks/platform/keyboard_pick.dart';
-import 'package:zero_trust_tasks/platform/links.dart';
 import 'package:zero_trust_tasks/places/task_place_reminders.dart';
 import 'package:zt_actions/zt_actions.dart';
 import 'package:zt_places/zt_places.dart';
@@ -23,7 +22,8 @@ import 'package:zero_trust_tasks/sharing/shared_list_pages.dart';
 import 'package:zero_trust_tasks/sharing/shared_lists.dart';
 import 'package:zero_trust_tasks/sharing/task_comments.dart';
 import 'package:zero_trust_tasks/suite/family_circle.dart';
-import 'package:zero_trust_core/zero_trust_core.dart' show ztFamilySpacesProvider;
+import 'package:zero_trust_core/zero_trust_core.dart'
+    show ZtJoinLinks, ztFamilySpacesProvider;
 
 /// Whether [TasksHooks] talks to the platform (off in widget tests).
 final platformHooksEnabledProvider = Provider<bool>((ref) => true);
@@ -59,7 +59,7 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
     if (_platform) {
       _actions = NotificationService.instance.actionQueued.listen((_) => _applyPending());
       // Shared-list invites opened from a message or a scanned QR code.
-      _links = IncomingLinks.instance.arrived.listen((_) => _takeLinks());
+      _links = ZtJoinLinks.instance.arrived.listen((_) => _takeLinks());
       // Location reminders: fired, "Done" and taps, also those queued while
       // the app was closed or locked.
       _places = ref.read(ztPlaceRemindersProvider).events.listen(_onPlaceEvent);
@@ -175,7 +175,7 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
   }
 
   Future<void> _takeLinks() async {
-    final links = await IncomingLinks.instance.take();
+    final links = await ZtJoinLinks.instance.take();
     for (final link in links) {
       if (!mounted) return;
       await joinSharedList(context, initialLink: link);

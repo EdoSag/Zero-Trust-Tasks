@@ -5,8 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zero_trust_tasks/suite/linked_app_launcher.dart';
 import 'package:zero_trust_tasks/suite/linked_apps.dart';
-import 'package:zero_trust_tasks/suite/linked_items.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
+import 'package:zt_suite_items/zt_suite_items.dart';
 
 /// The notes (ZT Notes) and people (ZT Contacts) linked to a task, with
 /// buttons to link more. Used on the task page and in the editor.
@@ -43,8 +43,9 @@ class LinkedItemsSection extends ConsumerWidget {
             key: ValueKey('note-$id'),
             icon: Icons.sticky_note_2_outlined,
             item: notes,
-            find: (List<LinkedNote> all) => all.where((n) => n.id == id).firstOrNull,
-            title: (n) => n.displayTitle,
+            find: (List<SuiteNote> all) =>
+                all.where((n) => n.id == id).firstOrNull,
+            title: (n) => n.shownTitle,
             subtitle: (n) => n.preview,
             missing: context.l10n.noteNotFoundItMay,
             onTap: (n) => _showNote(context, n),
@@ -55,7 +56,8 @@ class LinkedItemsSection extends ConsumerWidget {
             key: ValueKey('contact-$id'),
             icon: Icons.person_outline,
             item: contacts,
-            find: (List<LinkedContact> all) => all.where((c) => c.id == id).firstOrNull,
+            find: (List<SuiteContact> all) =>
+                all.where((c) => c.id == id).firstOrNull,
             title: (c) => c.name,
             subtitle: (c) => c.detail,
             missing: context.l10n.contactNotFoundItMay,
@@ -70,13 +72,13 @@ class LinkedItemsSection extends ConsumerWidget {
               avatar: const Icon(Icons.sticky_note_2_outlined, size: 18),
               label: Text(context.l10n.linkANote),
               onPressed: () async {
-                final picked = await showLinkPicker<LinkedNote>(
+                final picked = await showLinkPicker<SuiteNote>(
                   context,
                   app: LinkedApp.notes,
                   provider: linkedNotesProvider,
                   selected: noteIds,
                   idOf: (n) => n.id,
-                  titleOf: (n) => n.displayTitle,
+                  titleOf: (n) => n.shownTitle,
                   subtitleOf: (n) => n.preview,
                   icon: Icons.sticky_note_2_outlined,
                 );
@@ -87,7 +89,7 @@ class LinkedItemsSection extends ConsumerWidget {
               avatar: const Icon(Icons.person_add_alt, size: 18),
               label: Text(context.l10n.linkAContact),
               onPressed: () async {
-                final picked = await showLinkPicker<LinkedContact>(
+                final picked = await showLinkPicker<SuiteContact>(
                   context,
                   app: LinkedApp.contacts,
                   provider: linkedContactsProvider,
@@ -163,7 +165,7 @@ class _LinkedTile<T> extends StatelessWidget {
   }
 }
 
-void _showNote(BuildContext context, LinkedNote note) {
+void _showNote(BuildContext context, SuiteNote note) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -176,9 +178,11 @@ void _showNote(BuildContext context, LinkedNote note) {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         children: [
-          Text(note.displayTitle, style: Theme.of(context).textTheme.titleLarge),
+          Text(note.shownTitle, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          SelectableText(note.body.trim().isEmpty ? context.l10n.thisNoteIsEmpty : note.body.trim()),
+          SelectableText(
+            note.text.isEmpty ? context.l10n.thisNoteIsEmpty : note.text,
+          ),
           const SizedBox(height: 16),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -194,7 +198,7 @@ void _showNote(BuildContext context, LinkedNote note) {
   );
 }
 
-void _showContact(BuildContext context, LinkedContact contact) {
+void _showContact(BuildContext context, SuiteContact contact) {
   Future<void> open(Uri uri) async {
     final messenger = ScaffoldMessenger.of(context);
     try {

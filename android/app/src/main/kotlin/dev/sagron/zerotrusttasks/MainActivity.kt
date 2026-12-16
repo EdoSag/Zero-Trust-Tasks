@@ -14,8 +14,8 @@ import io.flutter.plugin.common.MethodChannel
  * `zt_tasks/apps` opens a sibling Zero-Trust app (ZT Notes for a linked
  * note, say), or its Play Store page when it isn't installed.
  *
- * `zt_tasks/links` holds shared-list invite links the app was opened with,
- * until the unlocked app takes them.
+ * Shared-list invite links the app was opened with are kept by the core's
+ * plugin (ZtJoinLinks) until the unlocked app takes them.
  *
  * `zt_tasks/share` hands text shared to ZT Tasks (ZT Browser's "Read later
  * in ZT Tasks", or Android's share sheet) to the app, which opens the task
@@ -32,8 +32,6 @@ import io.flutter.plugin.common.MethodChannel
  * takes it.
  */
 class MainActivity : FlutterFragmentActivity() {
-    private var links: MethodChannel? = null
-    private val pendingLinks = mutableListOf<String>()
     private var shareChannel: MethodChannel? = null
     private var pendingShare: Map<String, String?>? = null
 
@@ -73,19 +71,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (share != null) {
             val channel = shareChannel
             if (channel != null) channel.invokeMethod("shared", share) else pendingShare = share
-            return
         }
-        handleLink(intent)
-    }
-
-    private fun handleLink(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_VIEW) return
-        val uri = intent.data ?: return
-        if (uri.scheme != "https" || uri.host != "zerotrust.bz" || uri.path?.startsWith("/join") != true) return
-        // Taken once: rotating the screen must not open it again.
-        intent.action = null
-        pendingLinks.add(uri.toString())
-        links?.invokeMethod("linksArrived", null)
     }
 
     private fun openItem(intent: Intent?): String? {
@@ -117,19 +103,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt_tasks/links").also {
-            it.setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "takePending" -> {
-                        val out = ArrayList(pendingLinks)
-                        pendingLinks.clear()
-                        result.success(out)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-        }
-        handleLink(intent)
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt_tasks/share").also {
             it.setMethodCallHandler { call, result ->
                 if (call.method == "take") {

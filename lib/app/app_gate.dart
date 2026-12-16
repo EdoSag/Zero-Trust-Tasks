@@ -12,7 +12,6 @@ import 'package:zero_trust_tasks/pages/main_screen.dart';
 import 'package:zero_trust_tasks/places/task_place_reminders.dart';
 import 'package:zero_trust_tasks/suite/linked_apps.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
-import 'email_links.dart';
 
 /// The shared account gate ([ZtAccountGate]) around the app, plus what
 /// Tasks itself does around it: widget taps, shared text, opened items.
@@ -78,8 +77,8 @@ class _AppGateState extends ConsumerState<AppGate> {
     // First launch: the three shared intro pages, once per install.
     final seen = ref.watch(ztOnboardingSeenProvider);
     return ZtAccountGate(
-      emailRedirectTo: EmailLinks.confirmed,
-      passwordResetRedirectTo: EmailLinks.passwordReset,
+      emailRedirectTo: ZtEmailLinks.confirmed,
+      passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('tasks'),
       offerBiometrics: true,
       beforeOpen: _beforeOpen,
       onSignedOut: _onSignedOut,
@@ -101,29 +100,11 @@ class TasksHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Keeps sync running while the vault is open.
     ref.watch(ztSyncControllerProvider);
-    return switch (ref.watch(ztLocalStoreProvider)) {
-      AsyncData() => const MainScreen(),
-      AsyncError(:final error) when error is! VaultIsLocked => Scaffold(
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(context.l10n.cantOpenTasks(ztErrorMessage(error)),
-                      textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => ref.invalidate(ztLocalStoreProvider),
-                    child: Text(context.l10n.tryAgain),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      _ => const Scaffold(body: Center(child: CircularProgressIndicator())),
-    };
+    return ZtOpeningHome(
+      opening: ztLocalStoreProvider,
+      errorText: (context, error) =>
+          context.l10n.cantOpenTasks(ztErrorMessage(error)),
+      home: (_) => const MainScreen(),
+    );
   }
 }
-

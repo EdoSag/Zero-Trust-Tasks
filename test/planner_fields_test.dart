@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zero_trust_core/zero_trust_core.dart' show ZtLanguages;
+import 'package:zero_trust_core/zero_trust_core.dart'
+    show ZtLanguages, ztLocalVaultOpenProvider;
 import 'package:zero_trust_tasks/app/share_intake.dart';
 import 'package:zero_trust_tasks/components/planner_fields.dart';
 import 'package:zero_trust_tasks/components/quick_add_sheet.dart';
@@ -278,6 +279,9 @@ void main() {
             remindersEnabledProvider.overrideWithValue(false),
             plannedBlocksProvider.overrideWith((ref) => planned.stream),
             familyCirclesProvider.overrideWith((ref) async => [(id: 'circle-1', name: 'Cohen family')]),
+            // Signed in (the editor's linked notes need the account),
+            // without the vault itself.
+            ztLocalVaultOpenProvider.overrideWithValue(false),
           ],
           child: MaterialApp(
             locale: locale,

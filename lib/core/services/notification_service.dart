@@ -359,7 +359,13 @@ class NotificationService {
   /// not read yet. A snoozed reminder stays while its task is open, until
   /// the Snooze has moved the task itself.
   Future<void> syncTasks(List<Task> tasks, {required bool sharedReady}) {
-    final wanted = [for (final t in tasks) ?reminderFor(t)];
+    final now = DateTime.now();
+    // Only reminders still to come: the sync sets none already past, and
+    // a snoozed one stands in for a task reminder that has passed.
+    final wanted = [
+      for (final t in tasks)
+        if (reminderFor(t) case final r? when r.at!.isAfter(now)) r,
+    ];
     final wantedIds = {for (final r in wanted) r.id};
     final known = {for (final t in tasks) taskReminderId(t.id): t};
     return _reminders.sync(

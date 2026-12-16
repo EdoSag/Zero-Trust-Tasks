@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zero_trust_core/zero_trust_core.dart' show ZtLanguages;
+import 'package:zero_trust_core/zero_trust_core.dart'
+    show ZtLanguages, ztLocalVaultOpenProvider;
 import 'package:zero_trust_tasks/components/linked_items_section.dart';
 import 'package:zero_trust_tasks/components/quick_add_sheet.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
@@ -55,15 +56,30 @@ class _HostState extends State<_Host> {
       );
 }
 
-Future<void> _pump(WidgetTester tester, {List<String> noteIds = const [], List<String> contactIds = const []}) {
-  return tester.pumpWidget(ProviderScope(
-    overrides: [
-      linkedNotesProvider.overrideWith((ref) => Stream.value(_notes)),
-      linkedContactsProvider.overrideWith((ref) => Stream.value(_contacts)),
-    ],
-    child: MaterialApp(
-      localizationsDelegates: const [AppL10n.delegate, ...ZtLanguages.delegates],
-      home: Scaffold(body: SingleChildScrollView(child: _Host(noteIds: noteIds, contactIds: contactIds))),
+Future<void> _pump(
+  WidgetTester tester, {
+  List<String> noteIds = const [],
+  List<String> contactIds = const [],
+}) {
+  return tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        linkedNotesProvider.overrideWith((ref) => Stream.value(_notes)),
+        linkedContactsProvider.overrideWith((ref) => Stream.value(_contacts)),
+        // Signed in (linking needs the account), without the vault itself.
+        ztLocalVaultOpenProvider.overrideWithValue(false),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: const [
+          AppL10n.delegate,
+          ...ZtLanguages.delegates,
+        ],
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: _Host(noteIds: noteIds, contactIds: contactIds),
+          ),
+        ),
+      ),
     ),
   ));
 }

@@ -81,7 +81,7 @@ Future<void> _pump(
         ),
       ),
     ),
-  ));
+  );
 }
 
 void main() {

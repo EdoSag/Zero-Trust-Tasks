@@ -5,7 +5,8 @@ import 'package:zero_trust_tasks/models/sub_task.dart';
 import 'package:zero_trust_tasks/models/task.dart';
 import 'package:zero_trust_tasks/models/task_list.dart';
 import 'package:zero_trust_tasks/task_priority.dart';
-import 'package:zt_suite_items/zt_suite_items.dart';
+import 'package:zt_suite_items/zt_suite_items.dart'
+    show SuiteTask, SuiteTaskList;
 
 /// The other apps read ZT Tasks' items through the core's shared reader
 /// (zt_suite_items). These pin Tasks' own item format to it, so a change

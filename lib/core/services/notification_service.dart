@@ -318,8 +318,9 @@ class NotificationService {
   Future<void> refreshLanguage() async {
     await _reminders.createChannels([_taskChannel]);
     final platform = _platform;
-    if (platform is TasksNotificationsPlatform)
+    if (platform is TasksNotificationsPlatform) {
       await platform.refreshLanguage();
+    }
   }
 
   /// Asks to show notifications, and for "Alarms & reminders": Google Play

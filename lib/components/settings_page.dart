@@ -1,7 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zero_trust_tasks/backup_file_helper.dart';
 import 'package:zero_trust_tasks/core/services/google_tasks_import.dart';
@@ -29,69 +28,98 @@ class SettingsPage extends ConsumerWidget {
       privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
       termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
       supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-      onOpenUrl: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
       onDataExported: (file, export) => _saveExport(context, ref, export),
-      backupSection: [
-        ListTile(
-          leading: const Icon(Icons.move_to_inbox_outlined),
-          title: Text(context.l10n.importFromGoogleTasks),
-          subtitle: Text(context.l10n.yourGoogleTakeoutZipOr),
-          onTap: () => _importGoogle(context, ref),
+      backupRows: [
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.move_to_inbox_outlined),
+            title: Text(context.l10n.importFromGoogleTasks),
+            subtitle: Text(context.l10n.yourGoogleTakeoutZipOr),
+            onTap: () => _importGoogle(context, ref),
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.move_down_outlined),
-          title: Text(context.l10n.importFromOtherApps),
-          subtitle: Text(context.l10n.importFromOtherAppsHint),
-          onTap: () => _importOther(context, ref),
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.move_down_outlined),
+            title: Text(context.l10n.importFromOtherApps),
+            subtitle: Text(context.l10n.importFromOtherAppsHint),
+            onTap: () => _importOther(context, ref),
+          ),
         ),
         // A backup file is sealed with the account's key. Without an
         // account the key lives only on this device, so such a file would
         // be lost with it: "Export my data" above is the copy to keep.
         if (!local) ...[
-          ListTile(
-            leading: const Icon(Icons.file_upload_outlined),
-            title: Text(context.l10n.exportBackupFile),
-            subtitle: Text(context.l10n.encryptedOnlyYourAccountCan),
-            onTap: () => _export(context, ref),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.file_upload_outlined),
+              title: Text(context.l10n.exportBackupFile),
+              subtitle: Text(context.l10n.encryptedOnlyYourAccountCan),
+              onTap: () => _export(context, ref),
+            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.file_download_outlined),
-            title: Text(context.l10n.importBackupFile),
-            subtitle: Text(context.l10n.addsTasksFromAZtasks),
-            onTap: () => _import(context, ref),
+          ZtSettingsRow.tile(
+            ListTile(
+              leading: const Icon(Icons.file_download_outlined),
+              title: Text(context.l10n.importBackupFile),
+              subtitle: Text(context.l10n.addsTasksFromAZtasks),
+              onTap: () => _import(context, ref),
+            ),
           ),
         ],
       ],
-      appSection: [
-        ListTile(
-          leading: const Icon(Icons.article_outlined),
-          title: Text(context.l10n.templates),
-          subtitle: Text(context.l10n.reusableTaskBlueprints),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => const TemplatesPage())),
-        ),
-        ListTile(
-          leading: const Icon(Icons.delete_outline),
-          title: Text(context.l10n.trash),
-          subtitle: Text(context.l10n.deletedTasksAreKeptFor),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => const TrashPage())),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.widgets_outlined),
-          title: Text(context.l10n.showDetailsOnTheHome),
-          subtitle: Text(context.l10n.widgetDetailsBody),
-          value: settings.widgetShowTasks,
-          onChanged: settings.setWidgetShowTasks,
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.notifications_outlined),
-          title: Text(context.l10n.showTaskDetailsInNotifications),
-          subtitle: Text(context.l10n.offRemindersShowGenericText),
-          value: settings.showTaskDetailsInNotifications,
-          onChanged: settings.setShowTaskDetailsInNotifications,
+      // Tasks' own settings, on the settings home under the app's name as
+      // before, and found by the search box.
+      groups: [
+        ZtSettingsGroup(
+          id: 'tasks',
+          icon: Icons.task_alt,
+          title: ref.watch(ztAppConfigProvider).displayName,
+          inline: true,
+          rows: [
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.article_outlined),
+                title: Text(context.l10n.templates),
+                subtitle: Text(context.l10n.reusableTaskBlueprints),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TemplatesPage(),
+                  ),
+                ),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(context.l10n.trash),
+                subtitle: Text(context.l10n.deletedTasksAreKeptFor),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const TrashPage()),
+                ),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.widgets_outlined),
+                title: Text(context.l10n.showDetailsOnTheHome),
+                subtitle: Text(context.l10n.widgetDetailsBody),
+                value: settings.widgetShowTasks,
+                onChanged: settings.setWidgetShowTasks,
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_outlined),
+                title: Text(context.l10n.showTaskDetailsInNotifications),
+                subtitle: Text(context.l10n.offRemindersShowGenericText),
+                value: settings.showTaskDetailsInNotifications,
+                onChanged: settings.setShowTaskDetailsInNotifications,
+              ),
+            ),
+          ],
         ),
       ],
     );

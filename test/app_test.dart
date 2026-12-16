@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zero_trust_core/testing.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zero_trust_tasks/app/tasks_hooks.dart';
 import 'package:zero_trust_tasks/components/task_list_bar.dart';
@@ -17,9 +18,6 @@ import 'package:zero_trust_tasks/legacy/legacy_tasks_source.dart';
 import 'package:zero_trust_tasks/main.dart';
 import 'package:zero_trust_tasks/suite/linked_apps.dart';
 import 'package:zero_trust_tasks/models/task.dart';
-
-import 'support/fake_account_backend.dart';
-import 'support/fake_sync_backend.dart';
 
 const email = 'edo@example.com';
 const password = 'correct horse battery';
@@ -49,7 +47,7 @@ Map<String, dynamic> oldTask(String id, String title) => {
 
 void main() {
   late ProviderContainer container;
-  late FakeAccountBackend backend;
+  late FakeAccountBackendWithEvents backend;
   late FakeSyncBackend server;
   late FakeLegacySource legacy;
 
@@ -96,7 +94,7 @@ void main() {
         legacyTasksKdfParamsProvider.overrideWithValue(fast),
       ],
     );
-    backend = FakeAccountBackend();
+    backend = FakeAccountBackendWithEvents();
   });
 
   tearDown(() => container.dispose());

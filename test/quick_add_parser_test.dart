@@ -139,4 +139,20 @@ void main() {
     expect(later.due, DateTime(2026, 11, 10, 14));
     expect(QuickAddParser.parse('team sync every tuesday', now: now).due, DateTime(2026, 11, 10));
   });
+
+  test('readings the shared reader adds', () {
+    // "tonight 9pm" is 21:00 today, not "tonight" in the title.
+    expectDue(
+      'Dinner tonight 9pm',
+      'Dinner',
+      DateTime(2026, 11, 10, 21),
+      time: true,
+    );
+    // A range gives the time and how long it takes.
+    final call = p('Call tomorrow at 1-2pm');
+    expect(call.title, 'Call');
+    expect(call.due, DateTime(2026, 11, 11, 13));
+    expect(call.hasTime, isTrue);
+    expect(call.minutes, 60);
+  });
 }

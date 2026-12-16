@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zero_trust_core/testing.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zero_trust_tasks/globals/providers.dart';
 import 'package:zero_trust_tasks/globals/task_manager.dart';
@@ -14,8 +15,6 @@ import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zt_sharing_ui/zt_sharing_ui.dart';
 import 'package:zero_trust_tasks/sharing/shared_lists.dart';
 import 'package:zero_trust_tasks/sharing/task_comments.dart';
-
-import 'support/fake_account_backend.dart';
 
 const alice = '00000000-0000-4000-8000-00000000000a';
 const bob = '00000000-0000-4000-8000-00000000000b';
@@ -467,7 +466,7 @@ void main() {
 
 /// The signed-in account, for screens that ask who "you" are.
 class _SignedIn extends AccountService {
-  _SignedIn(this.id) : super(FakeAccountBackend(onUserChanged: (_) {}));
+  _SignedIn(this.id) : super(FakeAccountBackend());
   final String id;
   @override
   String? get currentUserId => id;

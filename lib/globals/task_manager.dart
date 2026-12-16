@@ -68,29 +68,11 @@ class TaskManager extends ChangeNotifier {
   /// The shared lists' tasks as they are now, and where to save them.
   /// Reminders follow tasks that arrive from other members.
   void setShared(List<Task> tasks, {SharedTaskStore? writer, bool ready = true}) {
-    final before = {for (final t in _shared) t.id: t};
     _shared = tasks;
     _sharedWriter = writer;
-    final wasReady = _sharedReady;
     _sharedReady = ready;
     _notify();
-    if (!reminders) return;
-    final now = {for (final t in tasks) t.id: t};
-    for (final t in tasks) {
-      final old = before[t.id];
-      final due = t.deletedAt == null && !t.isCompleted;
-      if (old == null || !wasReady) {
-        if (due) _remind(t);
-      } else if (old.reminderAt != t.reminderAt ||
-          old.isCompleted != t.isCompleted ||
-          old.deletedAt != t.deletedAt ||
-          old.title != t.title) {
-        due ? _remind(t) : _cancelReminder(t.id);
-      }
-    }
-    for (final id in before.keys) {
-      if (!now.containsKey(id)) _cancelReminder(id);
-    }
+    _syncReminders();
   }
   String? get error => _error;
 
@@ -135,6 +117,7 @@ class TaskManager extends ChangeNotifier {
         _error = null;
         _notify();
         _afterFirstLoad();
+        _syncReminders();
       },
       onError: (Object e) {
         _isLoading = false;
@@ -144,8 +127,9 @@ class TaskManager extends ChangeNotifier {
     );
   }
 
-  /// Once per unlock: empties trash older than 30 days and puts reminders
-  /// back for tasks that arrived from other devices.
+  /// Once per unlock: empties trash older than 30 days. From then on each
+  /// read also syncs the reminders, so they follow tasks that arrived from
+  /// other devices.
   void _afterFirstLoad() {
     if (_remindersScheduled) return;
     _remindersScheduled = true;
@@ -153,8 +137,6 @@ class TaskManager extends ChangeNotifier {
     for (final t in List.of(_tasks)) {
       if (t.deletedAt != null && t.deletedAt!.isBefore(cutoff)) {
         unawaited(permanentlyDeleteTask(t.id));
-      } else if (reminders && t.deletedAt == null && !t.isCompleted) {
-        unawaited(NotificationService.instance.scheduleTaskReminder(t));
       }
     }
   }
@@ -262,17 +244,28 @@ class TaskManager extends ChangeNotifier {
     return null;
   }
 
-  void _remind(Task task) {
-    if (reminders) unawaited(NotificationService.instance.scheduleTaskReminder(task));
-  }
+  bool _reminderSyncQueued = false;
 
-  void _cancelReminder(String id) {
-    if (reminders) unawaited(NotificationService.instance.cancelReminder(id));
+  /// Makes the phone's reminders match every task, once the vault's tasks
+  /// have been read. Calls in one go are run once, after them.
+  void _syncReminders() {
+    if (!reminders || _reminderSyncQueued) return;
+    _reminderSyncQueued = true;
+    scheduleMicrotask(() {
+      _reminderSyncQueued = false;
+      // Locked, or not read yet: a half-read list never cancels any.
+      if (_disposed || _source == null || !_remindersScheduled) return;
+      unawaited(
+        NotificationService.instance
+            .syncTasks(_tasks, sharedReady: _sharedReady)
+            .catchError((Object _) {}),
+      );
+    });
   }
 
   Future<void> addTask(Task task) async {
     await _put([task]);
-    _remind(task);
+    _syncReminders();
   }
 
   Future<void> updateTask(Task updatedTask) async {
@@ -284,7 +277,7 @@ class TaskManager extends ChangeNotifier {
     final leave = TaskList.spaceIdOf(old.listId) != TaskList.spaceIdOf(saved.listId) ? _leaverFor(old) : null;
     await _put([saved]);
     await leave?.call(saved);
-    _remind(saved);
+    _syncReminders();
   }
 
   /// Soft-deletes a task (moves it to trash). [undoDelete] restores it.
@@ -293,7 +286,7 @@ class TaskManager extends ChangeNotifier {
     if (task == null) return;
     _lastDeletedTask = task;
     await _put([task.copyWith(deletedAt: DateTime.now(), updatedAt: DateTime.now())]);
-    _cancelReminder(taskId);
+    _syncReminders();
   }
 
   Future<void> undoDelete() async {
@@ -308,7 +301,7 @@ class TaskManager extends ChangeNotifier {
     if (task == null) return;
     final restored = task.copyWith(clearDeletedAt: true, updatedAt: DateTime.now());
     await _put([restored]);
-    _remind(restored);
+    _syncReminders();
   }
 
   /// Deletes for good, on every device.
@@ -321,7 +314,7 @@ class TaskManager extends ChangeNotifier {
     final writer = _writerFor(task);
     _tasks = _tasks.where((t) => t.id != taskId).toList();
     _notify();
-    _cancelReminder(taskId);
+    _syncReminders();
     await writer.delete(task);
   }
 
@@ -404,7 +397,7 @@ class TaskManager extends ChangeNotifier {
           updatedAt: DateTime.now(),
         );
         await _put([rolled]);
-        _remind(rolled);
+        _syncReminders();
         return;
       }
     }
@@ -418,7 +411,7 @@ class TaskManager extends ChangeNotifier {
         updatedAt: DateTime.now(),
       ),
     ]);
-    if (completing) _cancelReminder(taskId);
+    if (completing) _syncReminders();
   }
 
   Future<void> toggleSubTaskComplete(String taskId, String subTaskId) async {
@@ -482,9 +475,7 @@ class TaskManager extends ChangeNotifier {
         if (local[t.id] == null || t.updatedAt.isAfter(local[t.id]!.updatedAt)) t,
     ];
     if (changed.isNotEmpty) await _put(changed);
-    for (final t in changed) {
-      if (t.deletedAt == null && !t.isCompleted) _remind(t);
-    }
+    if (changed.isNotEmpty) _syncReminders();
     return changed.length;
   }
 
@@ -517,13 +508,7 @@ class TaskManager extends ChangeNotifier {
   Future<int> importFromApp(List<Task> incoming) async {
     final r = _fromApp(incoming, DateTime.now());
     if (r.write.isNotEmpty) await _put(r.write);
-    for (final t in r.write) {
-      if (t.deletedAt == null && !t.isCompleted) {
-        _remind(t);
-      } else {
-        _cancelReminder(t.id);
-      }
-    }
+    if (r.write.isNotEmpty) _syncReminders();
     return r.write.length;
   }
 
@@ -580,9 +565,7 @@ class TaskManager extends ChangeNotifier {
       for (final id in taskIds)
         if (_find(id) case final t?) t.copyWith(deletedAt: now, updatedAt: now),
     ]);
-    for (final id in taskIds) {
-      _cancelReminder(id);
-    }
+    _syncReminders();
   }
 
   Future<void> bulkSetCategory(Set<String> taskIds, String? category) async {
@@ -631,9 +614,7 @@ class TaskManager extends ChangeNotifier {
     for (final t in moved) {
       await leavers[t.id]?.call(t);
     }
-    for (final t in moved) {
-      if (leavers.containsKey(t.id) && t.deletedAt == null && !t.isCompleted) _remind(t);
-    }
+    if (leavers.isNotEmpty) _syncReminders();
   }
 
   /// Puts the task at [oldIndex] of [ordered] (one list in "My order") at
@@ -674,7 +655,7 @@ class TaskManager extends ChangeNotifier {
       ),
       task.copyWith(deletedAt: now, updatedAt: now),
     ]);
-    _cancelReminder(taskId);
+    _syncReminders();
   }
 
   /// Turns a subtask into a task of its own in the same list, just below
@@ -705,9 +686,7 @@ class TaskManager extends ChangeNotifier {
         .toList();
     if (inList.isEmpty) return 0;
     await _put([for (final t in inList) t.copyWith(deletedAt: now, updatedAt: now)]);
-    for (final t in inList) {
-      _cancelReminder(t.id);
-    }
+    _syncReminders();
     return inList.length;
   }
 

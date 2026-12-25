@@ -22,9 +22,9 @@ import 'package:zero_trust_tasks/models/task_list.dart';
 import 'package:zero_trust_tasks/models/task_plan.dart';
 import 'package:zero_trust_tasks/pages/add_task_screen.dart';
 import 'package:zero_trust_tasks/pages/task_details_screen.dart';
-import 'package:zero_trust_tasks/suite/family_circle.dart';
 import 'package:zero_trust_tasks/suite/planned_times.dart';
 import 'package:zero_trust_tasks/task_priority.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ZtFamilyCircle, ztFamilyCirclesProvider;
 
 class MemoryWriter implements TaskWriter {
   final saved = <String, Task>{};
@@ -278,7 +278,9 @@ void main() {
             taskListProvider.overrideWith((ref) => lists),
             remindersEnabledProvider.overrideWithValue(false),
             plannedBlocksProvider.overrideWith((ref) => planned.stream),
-            familyCirclesProvider.overrideWith((ref) async => [(id: 'circle-1', name: 'Cohen family')]),
+            ztFamilyCirclesProvider.overrideWith(
+              (ref) async => const [ZtFamilyCircle(spaceId: 'circle-1', name: 'Cohen family')],
+            ),
             // Signed in (the editor's linked notes need the account),
             // without the vault itself.
             ztLocalVaultOpenProvider.overrideWithValue(false),

@@ -1,9 +1,7 @@
-import 'dart:convert';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zero_trust_tasks/models/task.dart';
 import 'package:zero_trust_tasks/models/task_list.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart';
 
 /// S-10 and L-2: a list in the ZT Family circle's family hub (shopping,
 /// chores). Only for lists whose owner chose a circle
@@ -19,6 +17,13 @@ import 'package:zero_trust_tasks/models/task_list.dart';
 /// tasks stay in the list; this account's phones refresh the copy, and
 /// deleted, moved and old done tasks, switched-off lists and deleted lists
 /// are removed. Other members' copies are never touched.
+///
+/// The circles are read and written through Core's shared family-circle
+/// reader and publisher (`ztFamilyCirclesProvider`,
+/// `ztFamilyPublisherProvider` in zt_sharing_ui): nothing while the vault is
+/// locked, one run at a time, and the circles read again after a write. The
+/// items, their ids and their JSON are the same as before, so ZT Family and
+/// Tasks on a phone that still runs the old code read them the same way.
 abstract final class FamilyCircleLists {
   static const app = 'tasks';
   static const listKind = 'tasks.list';
@@ -74,75 +79,32 @@ abstract final class FamilyCircleLists {
   }
 
   /// What to save and delete in one circle: [want] compared with what it
-  /// holds. [user]'s items that aren't wanted any more go (whether the
-  /// list was switched off or deleted); everyone else's stay.
-  static ({Map<String, Map<String, Object?>> save, Set<String> delete}) diff({
+  /// holds (the shared `ztFamilyDiff`). [user]'s items that aren't wanted
+  /// any more go (whether the list was switched off or deleted); everyone
+  /// else's stay ([isMine]).
+  static ZtFamilyChanges diff({
     required Iterable<LocalItem> existing,
     required Map<String, Map<String, Object?>> want,
     required String user,
-  }) {
-    final have = <String, LocalItem>{
-      for (final i in existing)
-        if (!i.deleted && ZtFamilySpace.belongsTo(i.itemId, app)) i.itemId: i,
-    };
-    return (
-      save: {
-        for (final e in want.entries)
-          if (jsonEncode(have[e.key]?.json) != jsonEncode(e.value))
-            e.key: e.value,
-      },
-      delete: {
-        for (final i in have.values)
-          if (!want.containsKey(i.itemId) && isMine(i.itemId, user))
-            i.itemId,
-      },
-    );
-  }
+  }) => ztFamilyDiff(
+    existing: existing,
+    want: want,
+    app: app,
+    mayDelete: (i) => isMine(i.itemId, user),
+  );
 
-  /// Brings every circle this phone is in up to date.
-  static Future<void> sync(
-    SpacesController circles,
-    SpacesState state, {
+  /// What Tasks keeps in every circle this phone is in, for the shared
+  /// publisher (`ztFamilyPublisherProvider`): in each circle, the account's
+  /// [lists] shown there and their tasks ([itemsFor], under the circle's
+  /// own user id), and only this account's items removed ([isMine]).
+  static ZtFamilyPublication publication({
     required List<TaskList> lists,
     required Iterable<Task> tasks,
     required bool Function(TaskList list, Task task) inList,
     required DateTime now,
-  }) async {
-    for (final entry in state.entries) {
-      final space = entry.space;
-      if (space == null) continue;
-      final user = space.codec.myUserId;
-      if (user.isEmpty) continue;
-      final changes = diff(
-        existing: await space.store.all(),
-        want: itemsFor(entry.info.id, user, lists, tasks, inList, now),
-        user: user,
-      );
-      for (final e in changes.save.entries) {
-        await circles.save(entry.info.id, e.key, e.value);
-      }
-      for (final id in changes.delete) {
-        await circles.delete(entry.info.id, id);
-      }
-    }
-  }
+  }) => ZtFamilyPublication(
+    app: app,
+    want: (circle) => itemsFor(circle.spaceId, circle.myUserId, lists, tasks, inList, now),
+    mayDelete: (item, circle) => isMine(item.itemId, circle.myUserId),
+  );
 }
-
-/// A ZT Family circle this account is in, by name.
-typedef FamilyCircle = ({String id, String name});
-
-/// The ZT Family circles this account is in and can write to.
-final familyCirclesProvider = FutureProvider<List<FamilyCircle>>((ref) async {
-  final state = ref.watch(ztFamilySpacesProvider);
-  final out = <FamilyCircle>[];
-  for (final e in state.entries) {
-    final space = e.space;
-    if (space == null) continue;
-    final item = await space.store.get('family.circle');
-    final name = item == null || item.deleted
-        ? ''
-        : (item.json?['name'] as String? ?? '').trim();
-    out.add((id: e.info.id, name: name));
-  }
-  return out;
-});

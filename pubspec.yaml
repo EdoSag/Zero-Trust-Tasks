@@ -21,30 +21,39 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      # Core 1.4.0. zt_sharing_ui and zt_suite_items reach the core by this
-      # commit, and pub needs them all to name the core the same way.
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      # Core Dev at the release D commit, not a release (v1.4.0 is the latest
+      # tag). zt_sharing_ui, zt_suite_items and zt_keyboard_pick reach the
+      # core by this commit, and pub needs them all to name the core the same
+      # way.
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Location reminders (T11), watched by the phone itself: no Google Play
   # services, the location never leaves the phone.
   zt_places:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_places
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # The shared sharing screens (people, invite, join, compare codes), the
   # same in every Zero-Trust app.
   zt_sharing_ui:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_sharing_ui
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
+  # ZT Keyboard's "Insert from ZT apps" key and ZT Time's task link: who may
+  # ask, the request, the answer and the pick page, shared by the suite.
+  zt_keyboard_pick:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_keyboard_pick
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Quick add can ask ZT Assist, the AI on the same phone, to read a typed
   # line. Independent of zero_trust_core, so it may be newer.
   zt_assist:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_assist
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # ZT Assist hands "add a task" and "mark a task done" to this app, which
   # shows its own filled editor and saves on the person's tap (see
   # lib/app/action_intake.dart). Same commit as the packages above.
@@ -52,28 +61,28 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_actions
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Reads ZT Notes, Contacts and Calendar items linked to tasks, from this
   # phone's read-only mirrors of those apps (lib/suite/linked_apps.dart).
   zt_suite_items:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_suite_items
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Task reminders: time zone, channel, permission and a sync of the
   # phone's pending reminders.
   zt_reminders:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_reminders
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Reads dates, times, repeats, priority and tags out of a typed task (the
   # same reader as ZT Calendar's).
   zt_quick_add:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_quick_add
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   flutter_riverpod: ^3.5.0
   shared_preferences: ^2.5.3
   cryptography: ^2.7.0
@@ -107,7 +116,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

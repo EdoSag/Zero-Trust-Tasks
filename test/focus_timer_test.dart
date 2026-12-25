@@ -8,7 +8,9 @@ import 'package:zero_trust_tasks/globals/task_manager.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zero_trust_tasks/models/task.dart';
 import 'package:zero_trust_tasks/pages/focus_timer_page.dart';
-import 'package:zero_trust_tasks/pages/pick_for_keyboard_page.dart';
+import 'package:zero_trust_tasks/pages/task_pick.dart';
+import 'package:zt_keyboard_pick/testing.dart';
+import 'package:zt_keyboard_pick/zt_keyboard_pick.dart';
 import 'package:zero_trust_tasks/suite/zt_time.dart';
 
 class MemoryWriter implements TaskWriter {
@@ -111,15 +113,17 @@ void main() {
     final manager = TaskManager(reminders: false)..attach(writer: MemoryWriter());
     final task = Task.create(title: 'Client call', description: 'Agenda');
     await manager.addTask(task);
-    PickedText? picked;
+    // ZT Time's request asks for the item (WANT_ITEM).
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest(wantsItem: true));
+    final previous = ZtKeyboardPick.instance;
+    ZtKeyboardPick.instance = picks;
+    addTearDown(() => ZtKeyboardPick.instance = previous);
     await tester.pumpWidget(host(
       manager,
       Builder(
         builder: (context) => Scaffold(
           body: TextButton(
-            onPressed: () async => picked = await Navigator.of(context).push<PickedText>(
-              MaterialPageRoute(builder: (_) => const PickForKeyboardPage(wantItem: true)),
-            ),
+            onPressed: () => takeTasksKeyboardPick(context),
             child: const Text('open'),
           ),
         ),
@@ -130,7 +134,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Client call'));
     await tester.pumpAndSettle();
+    final picked = picks.answers.single;
     expect(picked?.text, 'Client call');
-    expect(picked?.task.id, task.id);
+    expect(picked?.item?.id, task.id);
+    expect(picked?.item?.title, 'Client call');
   });
 }

@@ -8,7 +8,9 @@ import 'package:zero_trust_tasks/l10n/generated/app_l10n_en.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zero_trust_tasks/models/sub_task.dart';
 import 'package:zero_trust_tasks/models/task.dart';
-import 'package:zero_trust_tasks/pages/pick_for_keyboard_page.dart';
+import 'package:zero_trust_tasks/pages/task_pick.dart';
+import 'package:zt_keyboard_pick/testing.dart';
+import 'package:zt_keyboard_pick/zt_keyboard_pick.dart';
 
 class MemoryWriter implements TaskWriter {
   @override
@@ -61,13 +63,14 @@ void main() {
     ]);
   });
 
-  testWidgets('tapping a task, then a value, pops with that text', (tester) async {
-    final manager = TaskManager(reminders: false)..attach(writer: MemoryWriter());
-    for (final t in [someday, dentist, shopping]) {
-      await manager.addTask(t);
-    }
-    String? picked = 'unset';
-    String? pickedId;
+  /// Tasks as TasksHooks opens the pick once unlocked:
+  /// `takeTasksKeyboardPick` over [picks], in place of the real way to the
+  /// asking app.
+  Future<bool? Function()> take(WidgetTester tester, FakeZtKeyboardPick picks, TaskManager manager) async {
+    bool? taken;
+    final previous = ZtKeyboardPick.instance;
+    ZtKeyboardPick.instance = picks;
+    addTearDown(() => ZtKeyboardPick.instance = previous);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -80,13 +83,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () async {
-                  final r = await Navigator.of(
-                    context,
-                  ).push<PickedText>(MaterialPageRoute(builder: (_) => const PickForKeyboardPage()));
-                  picked = r?.text;
-                  pickedId = r?.task.id;
-                },
+                onPressed: () async => taken = await takeTasksKeyboardPick(context),
                 child: const Text('open'),
               ),
             ),
@@ -97,6 +94,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    return () => taken;
+  }
+
+  Future<TaskManager> managerWith(List<Task> tasks) async {
+    final manager = TaskManager(reminders: false)..attach(writer: MemoryWriter());
+    for (final t in tasks) {
+      await manager.addTask(t);
+    }
+    return manager;
+  }
+
+  testWidgets('tapping a task, then a value, hands only that text back', (tester) async {
+    final manager = await managerWith([someday, dentist, shopping]);
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest());
+    final taken = await take(tester, picks, manager);
     expect(find.text('Insert into ZT Keyboard'), findsOneWidget);
     // Soonest first, on screen in that order.
     final shoppingY = tester.getTopLeft(find.text('Shopping')).dy;
@@ -109,10 +121,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('https://dentist.example'));
     await tester.pumpAndSettle();
-    expect(picked, 'https://dentist.example');
-    expect(pickedId, dentist.id);
+    expect(taken(), isTrue);
+    expect(picks.answers.single?.text, 'https://dentist.example');
+    // The task goes along; the Android side passes it on only when the
+    // asker wanted the item (WANT_ITEM).
+    expect(picks.answers.single?.item?.id, dentist.id);
 
-    // A search, then a task with a title and a description: a sheet asks which.
+    // Asked again: a search, then a task with a title and a description: a
+    // sheet asks which.
+    picks.pending = const ZtPickRequest();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'book');
@@ -122,6 +139,42 @@ void main() {
     expect(find.text('Description'), findsOneWidget);
     await tester.tap(find.text('Something by Amos Oz'));
     await tester.pumpAndSettle();
-    expect(picked, 'Something by Amos Oz');
+    expect(picks.answers.last?.text, 'Something by Amos Oz');
+    expect(picks.answers, hasLength(2));
+  });
+
+  testWidgets('a task with one thing to type answers it at once', (tester) async {
+    final only = Task.create(title: 'Water the plants');
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest());
+    await take(tester, picks, await managerWith([only]));
+    await tester.tap(find.text('Water the plants'));
+    await tester.pumpAndSettle();
+    expect(picks.answers.single?.text, 'Water the plants');
+  });
+
+  testWidgets('going back answers nothing', (tester) async {
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest());
+    final taken = await take(tester, picks, await managerWith([dentist]));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(taken(), isTrue);
+    expect(picks.answers, [null]);
+  });
+
+  testWidgets('no pick page without a request', (tester) async {
+    final picks = FakeZtKeyboardPick();
+    final taken = await take(tester, picks, await managerWith([dentist]));
+    expect(find.text('Insert into ZT Keyboard'), findsNothing);
+    expect(taken(), isFalse);
+    expect(picks.answers, isEmpty);
+  });
+
+  testWidgets('nothing to offer says so, open tasks or a search', (tester) async {
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest());
+    await take(tester, picks, await managerWith([done]));
+    expect(find.text('No open tasks. Search to find done ones.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No tasks found'), findsOneWidget);
   });
 }

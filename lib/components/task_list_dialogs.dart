@@ -6,7 +6,7 @@ import 'package:zero_trust_tasks/models/task_list.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
 import 'package:zero_trust_tasks/sharing/shared_list_pages.dart';
 import 'package:zero_trust_tasks/sharing/shared_lists.dart';
-import 'package:zero_trust_tasks/suite/family_circle.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ZtFamilyCircle, ztFamilyCirclesProvider;
 
 /// Dialogs shared by the Tasks tab, task details and the editor for
 /// creating, picking and managing task lists.
@@ -436,10 +436,10 @@ class _FamilyCircleSwitchState extends ConsumerState<_FamilyCircleSwitch> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final circles = ref.watch(familyCirclesProvider).value ?? const <FamilyCircle>[];
+    final circles = ref.watch(ztFamilyCirclesProvider).value ?? const <ZtFamilyCircle>[];
     final chosen = _list.familyCircle;
     String nameOf(String id) =>
-        circles.where((c) => c.id == id && c.name.isNotEmpty).firstOrNull?.name ?? l10n.listFamilyCircleUnnamed;
+        circles.where((c) => c.spaceId == id && c.name.isNotEmpty).firstOrNull?.name ?? l10n.listFamilyCircleUnnamed;
     final on = chosen != null;
     return SwitchListTile(
       key: const ValueKey('list-family-circle'),
@@ -461,7 +461,7 @@ class _FamilyCircleSwitchState extends ConsumerState<_FamilyCircleSwitch> {
               String? id;
               if (v) {
                 id = circles.length == 1
-                    ? circles.single.id
+                    ? circles.single.spaceId
                     : await showDialog<String>(
                         context: context,
                         builder: (ctx) => SimpleDialog(
@@ -469,7 +469,7 @@ class _FamilyCircleSwitchState extends ConsumerState<_FamilyCircleSwitch> {
                           children: [
                             for (final c in circles)
                               SimpleDialogOption(
-                                onPressed: () => Navigator.of(ctx).pop(c.id),
+                                onPressed: () => Navigator.of(ctx).pop(c.spaceId),
                                 child: Text(c.name.isEmpty ? l10n.listFamilyCircleUnnamed : c.name),
                               ),
                           ],

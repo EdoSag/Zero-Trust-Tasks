@@ -64,7 +64,12 @@ Future<void> shareList(BuildContext context, WidgetRef ref, TaskList list) async
 /// A new, empty shared list.
 Future<String?> newSharedList(BuildContext context, WidgetRef ref) async {
   final l = context.l10n;
-  final listName = await showDialog<String>(context: context, builder: (_) => _ListNameDialog());
+  final listName = await ztAskName(
+    context,
+    title: l.newSharedList,
+    label: l.listName,
+    action: l.continueLabel,
+  );
   if (listName == null || !context.mounted) return null;
   final name = await ztAskSharingName(context, ref, title: l.newSharedList);
   if (name == null || !context.mounted) return null;
@@ -78,42 +83,6 @@ Future<String?> newSharedList(BuildContext context, WidgetRef ref) async {
     if (context.mounted) _snack(context, l.sharingNeedsInternet);
     return null;
   }
-}
-
-class _ListNameDialog extends StatefulWidget {
-  @override
-  State<_ListNameDialog> createState() => _ListNameDialogState();
-}
-
-class _ListNameDialogState extends State<_ListNameDialog> {
-  final _name = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_name.text.trim().isEmpty) return;
-    Navigator.pop(context, _name.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(context.l10n.newSharedList),
-    content: TextField(
-      controller: _name,
-      autofocus: true,
-      textCapitalization: TextCapitalization.sentences,
-      decoration: InputDecoration(labelText: context.l10n.listName),
-      onSubmitted: (_) => _submit(),
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
-      TextButton(onPressed: _submit, child: Text(context.l10n.continueLabel)),
-    ],
-  );
 }
 
 /// Under the list chips: who a shared list is shared with, and people

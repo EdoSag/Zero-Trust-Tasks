@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import bz.zerotrust.core.ZtIntents
+import dev.sagron.zt_keyboard_pick.ZtKeyboardPick
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,9 +23,9 @@ import io.flutter.plugin.common.MethodChannel
  * in ZT Tasks", or Android's share sheet) to the app, which opens the task
  * editor filled in. Only text: nothing is saved until the person taps Save.
  *
- * `zt_tasks/text_pick` answers ZT Keyboard's "Insert from ZT apps" key (see
- * [TextPick]): the keyboard opens Tasks, the user unlocks and taps what to type.
- * With WANT_ITEM (ZT Time), the task's id and title go with the answer.
+ * ZT Keyboard's "Insert from ZT apps" key goes through Core's zt_keyboard_pick
+ * ([ZtKeyboardPick]): the keyboard opens Tasks, the user unlocks and taps what to
+ * type. With WANT_ITEM (ZT Time), the task's id and title go with the answer.
  *
  * `zt_tasks/time` hands a task to ZT Time (focus timer, "Track time"):
  * bz.zerotrust.action.TRACK_TIME, started for a result so Time can tell
@@ -34,9 +36,6 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var shareChannel: MethodChannel? = null
     private var pendingShare: Map<String, String?>? = null
-
-    /** ZT Keyboard is waiting for the user to pick a text here (see [TextPick]). */
-    private var pickingText = false
 
     private var openItemChannel: MethodChannel? = null
     private var pendingOpenItem: String? = null
@@ -49,17 +48,18 @@ class MainActivity : FlutterFragmentActivity() {
             pendingShare = shared(intent)
             pendingOpenItem = openItem(intent)
         }
-        if (TextPick.isPick(intent)) {
-            // Only another Zero-Trust app may ask; anyone else gets nothing.
-            if (TextPick.callerAllowed(this)) pickingText = true else TextPick.answer(this, null)
-        }
+        // ZT Keyboard's "Insert from ZT apps" key and ZT Time's task link (Core's
+        // zt_keyboard_pick): only another Zero-Trust app, signed with this app's key,
+        // may ask; anyone else is answered nothing and the screen closes. The Dart
+        // side reads the request once unlocked.
+        ZtKeyboardPick.onCreate(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // A pick request is only honoured when it opens its own screen (onCreate), where
         // Android tells who is asking.
-        if (TextPick.isPick(intent)) return
+        if (ZtKeyboardPick.isPick(intent)) return
         setIntent(intent)
         val item = openItem(intent)
         if (item != null) {
@@ -113,29 +113,6 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt_tasks/text_pick")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    // configureFlutterEngine runs inside super.onCreate, before pickingText
-                    // is set, so the question is answered from the intent and the caller check.
-                    "isPick" -> result.success(TextPick.isPick(intent) && TextPick.callerAllowed(this))
-                    "wantsItem" -> result.success(TextPick.wantsItem(intent))
-                    "finish" -> {
-                        // Answers only the screen the keyboard itself opened.
-                        if (pickingText) {
-                            pickingText = false
-                            TextPick.answer(
-                                this,
-                                call.argument<String>("text"),
-                                call.argument<String>("itemId"),
-                                call.argument<String>("title"),
-                            )
-                        }
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
         openItemChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt_tasks/open_item").also {
             it.setMethodCallHandler { call, result ->
                 if (call.method == "take") {
@@ -209,15 +186,16 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     companion object {
+        // The suite's names, from the core's one list (same strings as before).
         /** The day a shared task is due (yyyy-MM-dd), from ZT Privacy. */
-        private const val EXTRA_DUE = "bz.zerotrust.extra.DUE"
+        private const val EXTRA_DUE = ZtIntents.EXTRA_DUE
         private const val REQUEST_TRACK_TIME = 4107
         private const val TIME_PACKAGE = "dev.sagron.zerotrusttime"
-        private const val ACTION_TRACK_TIME = "bz.zerotrust.action.TRACK_TIME"
-        private const val ACTION_OPEN_ITEM = "bz.zerotrust.action.OPEN_ITEM"
-        private const val EXTRA_ITEM_ID = "bz.zerotrust.extra.ITEM_ID"
-        private const val EXTRA_TITLE = "bz.zerotrust.extra.TITLE"
-        private const val EXTRA_START_MS = "bz.zerotrust.extra.START_MS"
-        private const val EXTRA_END_MS = "bz.zerotrust.extra.END_MS"
+        private const val ACTION_TRACK_TIME = ZtIntents.ACTION_TRACK_TIME
+        private const val ACTION_OPEN_ITEM = ZtIntents.ACTION_OPEN_ITEM
+        private const val EXTRA_ITEM_ID = ZtIntents.EXTRA_ITEM_ID
+        private const val EXTRA_TITLE = ZtIntents.EXTRA_TITLE
+        private const val EXTRA_START_MS = ZtIntents.EXTRA_START_MS
+        private const val EXTRA_END_MS = ZtIntents.EXTRA_END_MS
     }
 }

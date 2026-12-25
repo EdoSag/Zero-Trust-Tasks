@@ -11,10 +11,9 @@ import 'package:zero_trust_tasks/core/services/pending_actions_store.dart';
 import 'package:zero_trust_tasks/globals/providers.dart';
 import 'package:zero_trust_tasks/components/quick_add_sheet.dart';
 import 'package:zero_trust_tasks/pages/add_task_screen.dart';
-import 'package:zero_trust_tasks/pages/pick_for_keyboard_page.dart';
 import 'package:zero_trust_tasks/pages/task_details_screen.dart';
+import 'package:zero_trust_tasks/pages/task_pick.dart';
 import 'package:zero_trust_tasks/l10n/l10n.dart';
-import 'package:zero_trust_tasks/platform/keyboard_pick.dart';
 import 'package:zero_trust_tasks/places/task_place_reminders.dart';
 import 'package:zt_actions/zt_actions.dart';
 import 'package:zt_places/zt_places.dart';
@@ -24,6 +23,7 @@ import 'package:zero_trust_tasks/sharing/task_comments.dart';
 import 'package:zero_trust_tasks/suite/family_circle.dart';
 import 'package:zero_trust_core/zero_trust_core.dart'
     show ZtJoinLinks, ztFamilySpacesProvider;
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ztFamilyPublisherProvider;
 
 /// Whether [TasksHooks] talks to the platform (off in widget tests).
 final platformHooksEnabledProvider = Provider<bool>((ref) => true);
@@ -184,7 +184,8 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
 
   /// Keeps lists shown in a ZT Family circle up to date there (see
   /// [FamilyCircleLists]): after changes, and hourly so done tasks leave the
-  /// hub after a week.
+  /// hub after a week. Through the shared publisher: nothing while locked,
+  /// one run at a time, and the circles read again after it writes.
   void _syncCircles() {
     if (!_platform || !mounted) return;
     _circleHourly ??= Timer.periodic(const Duration(hours: 1), (_) => _syncCircles());
@@ -196,14 +197,16 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
       final lists = ref.read(taskListProvider);
       if (!state.ready || state.entries.isEmpty || manager.isLoading || !lists.isLoaded) return;
       try {
-        await FamilyCircleLists.sync(
-          ref.read(ztFamilySpacesProvider.notifier),
-          state,
-          lists: lists.lists,
-          tasks: manager.tasks,
-          inList: (list, task) => lists.contains(list, task.listId),
-          now: DateTime.now(),
-        );
+        await ref
+            .read(ztFamilyPublisherProvider)
+            .publish(
+              FamilyCircleLists.publication(
+                lists: lists.lists,
+                tasks: manager.tasks,
+                inList: (list, task) => lists.contains(list, task.listId),
+                now: DateTime.now(),
+              ),
+            );
       } on Object catch (e) {
         debugPrint('Family circle not updated: $e');
       }
@@ -267,16 +270,11 @@ class _TasksHooksState extends ConsumerState<TasksHooks> with WidgetsBindingObse
   static const _assignedSeenKey = 'assigned_tasks_announced';
 
   /// ZT Keyboard's "Insert from ZT apps" key: pick a task's title, due
-  /// date, checklist or links for the keyboard to type. Only reached once
-  /// the vault is unlocked.
+  /// date, checklist or links for the keyboard to type (Core's
+  /// zt_keyboard_pick). Only reached once the vault is unlocked.
   Future<void> _takeKeyboardPick() async {
-    if (!await KeyboardPick.requested() || !mounted) return;
-    final wantItem = await KeyboardPick.wantsItem();
     if (!mounted) return;
-    final picked = await Navigator.of(
-      context,
-    ).push<PickedText>(MaterialPageRoute(builder: (_) => PickForKeyboardPage(wantItem: wantItem)));
-    await KeyboardPick.finish(picked?.text, itemId: picked?.task.id, title: picked?.task.title);
+    await takeTasksKeyboardPick(context);
   }
 
   /// An action ZT Assist handed over ("add a task", "mark a task done"):

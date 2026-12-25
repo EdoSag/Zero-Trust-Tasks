@@ -3,6 +3,7 @@ import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zero_trust_tasks/models/task.dart';
 import 'package:zero_trust_tasks/models/task_list.dart';
 import 'package:zero_trust_tasks/suite/family_circle.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart';
 
 final now = DateTime(2026, 1, 10, 12);
 final created = DateTime(2026, 1, 1);
@@ -141,11 +142,18 @@ void main() {
     final dads = await dadCircles.open(circle.id);
     await dadCircles.sync(dads);
     final shown = list('groceries', 'Groceries', circle: circle.id);
-    final changes = FamilyCircleLists.diff(
-      existing: await dads.store.all(),
-      want: FamilyCircleLists.itemsFor(circle.id, dad, [shown], tasks, inList, now),
-      user: dad,
+    // As the shared publisher runs it: the circle read with the core's
+    // reader, what the publication wants of it, and the shared diff.
+    final read = await ZtFamilyCircle.read(dads);
+    expect(read.myUserId, dad);
+    final publication = FamilyCircleLists.publication(lists: [shown], tasks: tasks, inList: inList, now: now);
+    final changes = ztFamilyDiff(
+      existing: read.items,
+      want: publication.want(read),
+      app: publication.app,
+      mayDelete: (i) => publication.mayDelete!(i, read),
     );
+    expect(changes.delete, isEmpty);
     for (final e in changes.save.entries) {
       await dads.save(e.key, e.value);
     }
@@ -157,5 +165,23 @@ void main() {
     };
     expect(seen.keys.toSet(), {'tasks/list/$dad/groceries', 'tasks/item/$dad/milk', 'tasks/item/$dad/eggs'});
     expect(seen['tasks/item/$dad/milk']!.list, 'tasks/list/$dad/groceries');
+  });
+
+  test('the publication wants, per circle, the lists shown in it under the '
+      'circle\'s own user id, and removes only this account\'s items', () {
+    final publication = FamilyCircleLists.publication(lists: [groceries, work], tasks: tasks, inList: inList, now: now);
+    expect(publication.app, 'tasks');
+    const mine = ZtFamilyCircle(spaceId: 'circle-1', myUserId: me);
+    expect(
+      publication.want(mine),
+      FamilyCircleLists.itemsFor('circle-1', me, [groceries, work], tasks, inList, now),
+    );
+    expect(publication.want(const ZtFamilyCircle(spaceId: 'circle-2', myUserId: me)), isEmpty);
+    LocalItem item(String id) => LocalItem(itemId: id, updatedAt: now, json: const {'kind': 'tasks.item'});
+    final mayDelete = publication.mayDelete!;
+    expect(mayDelete(item('tasks/item/$me/soap'), mine), isTrue);
+    expect(mayDelete(item('tasks/list/$me/deleted'), mine), isTrue);
+    expect(mayDelete(item('tasks/item/user-b/mop'), mine), isFalse);
+    expect(mayDelete(item('tasks/list/user-b/default'), mine), isFalse);
   });
 }

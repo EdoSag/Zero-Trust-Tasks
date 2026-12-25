@@ -58,7 +58,7 @@
             <!-- ZT Keyboard's "Insert from ZT apps": the keyboard opens Tasks for the
                  user to pick a task's title, due date, checklist or links to type.
                  MainActivity only answers a caller signed with this app's own key
-                 (see TextPick). -->
+                 (see ZtKeyboardPick in Core's zt_keyboard_pick). -->
             <intent-filter>
                 <action android:name="bz.zerotrust.action.PICK_TEXT"/>
                 <category android:name="android.intent.category.DEFAULT"/>
